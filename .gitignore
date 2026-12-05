@@ -1,0 +1,14 @@
+# upstream Superset checkout used for local development (see dev/)
+/superset/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+
+# Node
+node_modules/
