@@ -30,7 +30,7 @@ def _expected(values):
 
 
 def test_registered_under_its_function_name():
-    assert [op.__name__ for op in OPERATIONS] == ['spc_xmr', 'spc_xbar_r', 'spc_p']
+    assert [op.__name__ for op in OPERATIONS] == ['spc_xmr', 'spc_xbar_r', 'spc_xbar_s', 'spc_p']
 
 
 def test_output_matches_spc_core_prefixed_with_x_column_first():
