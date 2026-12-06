@@ -24,7 +24,9 @@ def _two_lines():
 
 
 def _expected(values):
-    return xmr(values).to_frame().add_prefix('spc_').reset_index(drop=True)
+    frame = xmr(values).to_frame().reset_index(drop=True)
+    frame.insert(frame.columns.get_loc('baseline') + 1, 'excluded', False)
+    return frame.add_prefix('spc_')
 
 
 def test_registered_under_its_function_name():
@@ -160,6 +162,7 @@ def test_exclude_by_x_and_by_column_agree_and_leave_points_plotted():
     pd.testing.assert_frame_equal(by_x, by_column)
     assert by_x['spc_x'].tolist() == VISCOSITY  # still plotted
     assert by_x['spc_baseline'].tolist() == [True] * 3 + [False] + [True] * 6
+    assert by_x['spc_excluded'].tolist() == [b == 4 for b in range(1, 11)]
     others = [v for b, v in enumerate(VISCOSITY, start=1) if b != 4]
     assert by_x['spc_x_cl'].iloc[0] == pytest.approx(np.mean(others))
     # the moving ranges touching batch 4 (3->4 and 4->5) are left out of mR-bar
@@ -171,6 +174,7 @@ def test_exclude_combines_with_baseline():
     out = spc_xmr(_query_result(), value='viscosity', x='batch', baseline={'mode': 'first_n', 'n': 6},
                   exclude={'x': [4]})
     assert out['spc_baseline'].tolist() == [True, True, True, False, True, True] + [False] * 4
+    assert out['spc_excluded'].tolist() == [False, False, False, True] + [False] * 6  # excluded, not out of baseline
 
 
 def test_known_values_pass_through_to_spc_core():

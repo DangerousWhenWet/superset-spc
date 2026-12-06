@@ -99,7 +99,16 @@ def _flags(column: pd.Series) -> np.ndarray:
     return column.astype(object).where(column.notna(), False).astype(bool).to_numpy()
 
 
-def _limits_mask(part: pd.DataFrame, opts: _XmROptions) -> np.ndarray:
+def _excluded(part: pd.DataFrame, opts: _XmROptions) -> np.ndarray:
+    '''Points the `exclude` option leaves out of the limit calculation (all False without it).'''
+    if opts.exclude is None:
+        return np.zeros(len(part), dtype=bool)
+    if 'column' in opts.exclude:
+        return _flags(part[opts.exclude['column']])
+    return part[opts.x].isin(_as_x_dtype(part[opts.x], opts.exclude['x'])).to_numpy()
+
+
+def _limits_mask(part: pd.DataFrame, opts: _XmROptions, excluded: np.ndarray) -> np.ndarray:
     '''Which of the series' points the limits are computed from: the baseline, minus excluded points.'''
     n, mode = len(part), opts.baseline['mode']
     if mode == 'first_n':
@@ -115,11 +124,7 @@ def _limits_mask(part: pd.DataFrame, opts: _XmROptions) -> np.ndarray:
         mask = _flags(part[opts.baseline['column']])
     else:
         mask = np.ones(n, dtype=bool)
-    if opts.exclude is not None:
-        excluded = (_flags(part[opts.exclude['column']]) if 'column' in opts.exclude
-                    else part[opts.x].isin(_as_x_dtype(part[opts.x], opts.exclude['x'])).to_numpy())
-        mask &= ~excluded
-    return mask
+    return mask & ~excluded
 
 
 def _no_limits_frame(values: pd.Series, opts: _XmROptions) -> pd.DataFrame:
@@ -137,13 +142,15 @@ def _no_limits_frame(values: pd.Series, opts: _XmROptions) -> pd.DataFrame:
 def _series_frame(part: pd.DataFrame, opts: _XmROptions) -> pd.DataFrame:
     '''Prefixed XmR columns for one series, preceded by its passed-through (groupby and x) columns.'''
     values = pd.to_numeric(part[opts.value], errors='coerce').reset_index(drop=True)
+    excluded = _excluded(part, opts)
     try:
-        frame = xmr(values, baseline=_limits_mask(part, opts), center=opts.center, sigma=opts.sigma,
+        frame = xmr(values, baseline=_limits_mask(part, opts, excluded), center=opts.center, sigma=opts.sigma,
                     x_rules=opts.x_rules, mr_rules=opts.mr_rules).to_frame()
     except ValueError as exc:
         if not opts.groupby:
             _fail(str(exc))
         frame = _no_limits_frame(values, opts)
+    frame.insert(frame.columns.get_loc('baseline') + 1, 'excluded', excluded)
     frame = frame.add_prefix(PREFIX)
     for position, column in enumerate(opts.passed_through):
         frame.insert(position, column, part[column].to_numpy())
@@ -173,7 +180,7 @@ def spc_xmr(df: pd.DataFrame, *, value: str, x: Optional[str] = None, groupby: O
 
     Returns the groupby columns and `x` (when given), then spc_core's XmR columns prefixed with `spc_`:
     spc_x, spc_x_cl, spc_x_ucl, spc_x_lcl, spc_x_rule_<k>..., spc_mr, spc_mr_cl, spc_mr_ucl, spc_mr_lcl,
-    spc_mr_rule_<k>..., spc_baseline (point used for limits), spc_any_signal.
+    spc_mr_rule_<k>..., spc_baseline (point used for limits), spc_excluded (left out by `exclude`), spc_any_signal.
     '''
     groupby = list(groupby or [])
     _require_columns(df, 'value', [value])
