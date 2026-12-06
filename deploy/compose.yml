@@ -1,0 +1,61 @@
+# Example deployment of the SPC image: Postgres for Superset's metadata, a one-off init, and the web server.
+# Not hardened for production (no Redis cache, Celery workers or TLS); a starting point to adapt.
+#
+#   deploy/build.sh                                  # build the image first
+#   export SUPERSET_SECRET_KEY=$(openssl rand -base64 42) ADMIN_PASSWORD=...
+#   docker compose -f deploy/compose.yml up -d       # then open http://localhost:8088 and log in as admin
+#
+# The secret key signs sessions and encrypts stored database passwords: keep it, and keep it secret.
+name: superset-spc-example  # not superset-spc: that is the dev environment's project (dev/compose.sh)
+
+x-superset: &superset
+  image: ${IMAGE:-superset-spc:7.0.0rc3-0.1.0.dev0}
+  environment:
+    SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?set SUPERSET_SECRET_KEY}
+    SUPERSET_DATABASE_URI: postgresql+psycopg2://superset:${POSTGRES_PASSWORD:-superset}@db:5432/superset
+  volumes:
+    - ./superset_config.py:/app/pythonpath/superset_config.py:ro
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: superset
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-superset}
+      POSTGRES_DB: superset
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "superset", "-d", "superset"]
+      interval: 5s
+      retries: 20
+
+  init:
+    <<: *superset
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?set SUPERSET_SECRET_KEY}
+      SUPERSET_DATABASE_URI: postgresql+psycopg2://superset:${POSTGRES_PASSWORD:-superset}@db:5432/superset
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+    # schema migrations, the admin user (left as is if it exists, as in Superset's own docker-init.sh) and default
+    # roles and permissions; safe to re-run
+    command: >-
+      sh -c 'superset db upgrade
+      && superset fab create-admin --username admin --firstname Admin --lastname User
+      --email admin@example.com --password "$$ADMIN_PASSWORD"
+      && superset init'
+    depends_on:
+      db:
+        condition: service_healthy
+
+  superset:
+    <<: *superset
+    restart: unless-stopped
+    ports:
+      - "${SUPERSET_PORT:-8088}:8088"
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+volumes:
+  db:
