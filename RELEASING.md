@@ -8,9 +8,9 @@ Release [spc-core](https://github.com/DangerousWhenWet/spc/blob/main/RELEASING.m
 new spc-core, and widen the `spc-core` requirement in `backend/pyproject.toml` if it is a new minor version (0.x
 minor versions may break the API, hence the `<0.2`-style upper bound).
 
-spc-core's RELEASING.md explains wheels, sdists, twine and API tokens, and the one-time setup (accounts, `~/.pypirc`,
+spc-core's RELEASING.md explains wheels, sdists, twine and API tokens, and the one-time setup (PyPI account, token,
 the `~/.venvs/release` tool virtualenv) is the same for both packages. PyPI never accepts the same version twice, so
-rehearse on TestPyPI first.
+the built files are checked thoroughly before uploading.
 
 ## Each release
 
@@ -44,32 +44,24 @@ rehearse on TestPyPI first.
    SPC_CORE_DIST=/tmp/spc-release/dist dev/check_dist.sh   # or spc-core built by its RELEASING.md, not yet on PyPI
    ```
 
-5. **Push to GitHub**, so the links on the PyPI page resolve (there is no `github` remote here; pushes are explicit):
+5. **Push to GitHub**, so the links on the PyPI page resolve. There is no `github` remote here (day-to-day pushes go
+   to Gitea); push explicitly, from your checkout (not the shallow release clone):
 
    ```bash
    git push git@github.com:DangerousWhenWet/superset-spc.git main v0.1.0
    ```
 
-6. **Rehearse on TestPyPI**, then install from it in a clean virtualenv (dependencies, spc-core included, come from
-   the real PyPI unless the same spc-core version is on TestPyPI too):
-
-   ```bash
-   ~/.venvs/release/bin/twine upload --repository testpypi dist/*
-   python3 -m venv /tmp/superset-spc-test && /tmp/superset-spc-test/bin/pip install \
-       --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ superset-spc==0.1.0
-   /tmp/superset-spc-test/bin/python -c "from superset_spc import OPERATIONS; print([op.__name__ for op in OPERATIONS])"
-   ```
-
-7. **Upload to PyPI**, then check https://pypi.org/project/superset-spc/:
+6. **Upload to PyPI** from the release clone's `backend/`, then check https://pypi.org/project/superset-spc/ and a
+   plain `pip install superset-spc` in a clean virtualenv:
 
    ```bash
    ~/.venvs/release/bin/twine upload dist/*
    ```
 
-8. **After the first release only:** replace the entire-account tokens with tokens scoped to superset-spc (spc-core
-   has its own), as in spc-core's RELEASING.md.
+7. **After the first release only:** replace the entire-account token with tokens scoped to each project (one for
+   spc-core, one for superset-spc), as in spc-core's RELEASING.md.
 
-9. Optionally, a GitHub release for the tag, with the CHANGELOG entry as its notes.
+8. Optionally, a GitHub release for the tag, with the CHANGELOG entry as its notes.
 
 ## If something is wrong after uploading
 
