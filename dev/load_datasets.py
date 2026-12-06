@@ -26,6 +26,10 @@ class Table(NamedTuple):
 TABLES = {
     'viscosity': Table('batch integer PRIMARY KEY, viscosity double precision NOT NULL, trial boolean NOT NULL',
                        DEV / 'datasets' / 'viscosity.csv'),
+    'pistonrings': Table('sample integer NOT NULL, measured_at timestamp NOT NULL, diameter double precision NOT NULL, '
+                         'trial boolean NOT NULL', DEV / 'datasets' / 'pistonrings.csv'),
+    'orangejuice': Table('sample integer PRIMARY KEY, defective integer NOT NULL, size integer NOT NULL, '
+                         'trial boolean NOT NULL', DEV / 'datasets' / 'orangejuice.csv'),
 }
 
 
