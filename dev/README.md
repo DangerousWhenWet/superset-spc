@@ -34,12 +34,12 @@ dev/compose.sh down                       # stop (add -v to also delete the data
   `superset-frontend/plugins/plugin-chart-spc`. Superset only loads plugins listed in its `package.json`,
   instantiated in `MainPreset.ts` and present in its lockfile (the container installs with `npm ci`), so
   `patch_superset.py` makes those three edits to the checkout; webpack then serves the plugin's source live.
+  To undo them: `git -C superset checkout -- superset-frontend/package.json superset-frontend/package-lock.json
+  superset-frontend/src/visualizations/presets/MainPreset.ts`.
   Hot reloading cannot swap the plugin registry, though: after changing the plugin (or re-running
   `patch_superset.py`), hard-reload open Superset tabs (Ctrl+Shift+R). A tab loaded before the change keeps the old
   plugin code, and new chart types then fail with a data query error. The browser console shows "Ignored an update
   to unaccepted module" when this happens.
-  To undo them: `git -C superset checkout -- superset-frontend/package.json superset-frontend/package-lock.json
-  superset-frontend/src/visualizations/presets/MainPreset.ts`.
 
 ## End-to-end tests
 
