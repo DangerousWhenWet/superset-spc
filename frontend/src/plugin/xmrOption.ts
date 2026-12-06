@@ -31,6 +31,7 @@ export interface XmrOptionInput {
   xLabels: string[];
   valueLabel: string;
   xAxisTitle: string;
+  width: number;
   height: number;
   display: XmrDisplay;
   palette: XmrPalette;
@@ -46,7 +47,13 @@ export const SIGNAL_NAMES: Record<string, string> = {
   spc_mr_rule_1: t('Moving range above its upper limit'),
 };
 
-const LAYOUT = { top: 28, gap: 34, bottom: 64, left: 64, right: 96, zoomHeight: 18 };
+const LAYOUT = { top: 28, gap: 34, bottom: 64, left: 64, zoomHeight: 18 };
+
+/** Below this width (e.g. a default dashboard tile, or edit mode) the chart drops labels, titles and the zoom slider. */
+export const COMPACT_WIDTH = 420;
+const COMPACT_LAYOUT = { top: 16, gap: 18, bottom: 28, left: 44, right: 12 };
+/** Approximate width of one character of an 11px end label, for sizing the right margin to the labels. */
+const LABEL_CHAR_WIDTH = 6.5;
 
 function num(value: SpcXmrRow[string]): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -159,14 +166,14 @@ function baselineBand(flags: boolean[], axis: number, bandAxis: number, color: s
   };
 }
 
-function specLines(input: XmrOptionInput): LineSeriesOption[] {
+function specLines(input: XmrOptionInput, labelled: boolean): LineSeriesOption[] {
   const { lsl, usl } = input.display;
   const specs = [
     [t('LSL'), lsl],
     [t('USL'), usl],
   ].filter((spec): spec is [string, number] => typeof spec[1] === 'number');
   return specs.map(([name, value]) =>
-    limitLine(name, input.rows.map(() => value), 0, input.palette.spec, true),
+    limitLine(name, input.rows.map(() => value), 0, input.palette.spec, true, labelled),
   ).map(series => ({ ...series, lineStyle: { ...series.lineStyle, type: [2, 3] } }));
 }
 
@@ -211,15 +218,51 @@ function tooltipFormatter(input: XmrOptionInput) {
   };
 }
 
+function lastValue(values: (number | null)[]): number | null {
+  for (let index = values.length - 1; index >= 0; index -= 1) {
+    if (values[index] !== null) return values[index];
+  }
+  return null;
+}
+
+/** Panel margins: compact on narrow charts, otherwise with room on the right for the longest end label. */
+function margins(input: XmrOptionInput, endLabels: string[]) {
+  if (input.width < COMPACT_WIDTH) return COMPACT_LAYOUT;
+  const longest = Math.max(0, ...endLabels.map(label => label.length));
+  return { ...LAYOUT, right: Math.ceil(16 + longest * LABEL_CHAR_WIDTH) };
+}
+
 /** The complete ECharts option for an XmR chart: X panel on top, optional mR panel below, sharing x positions. */
 export default function buildXmrOption(input: XmrOptionInput): EChartsCoreOption {
   const { rows, palette, display } = input;
   const { showMr } = display;
-  const usable = Math.max(input.height - LAYOUT.top - LAYOUT.bottom - (showMr ? LAYOUT.gap : 0), 60);
+  const compact = input.width < COMPACT_WIDTH;
+  const column = (name: string) => rows.map(row => num(row[name]));
+  const labelled: [string, (number | null)[]][] = [
+    [t('UCL'), column('spc_x_ucl')],
+    [t('CL'), column('spc_x_cl')],
+    [t('LCL'), column('spc_x_lcl')],
+    ...(showMr
+      ? ([
+          [t('UCL'), column('spc_mr_ucl')],
+          [t('CL'), column('spc_mr_cl')],
+          [t('LCL'), column('spc_mr_lcl')],
+        ] as [string, (number | null)[]][])
+      : []),
+    ...([
+      [t('LSL'), display.lsl],
+      [t('USL'), display.usl],
+    ] as [string, number | undefined][])
+      .filter((spec): spec is [string, number] => typeof spec[1] === 'number')
+      .map(([name, value]): [string, (number | null)[]] => [name, [value]]),
+  ];
+  const layout = margins(input, labelled.map(([name, values]) => `${name} ${format(lastValue(values))}`));
+
+  const usable = Math.max(input.height - layout.top - layout.bottom - (showMr ? layout.gap : 0), 60);
   const xHeight = showMr ? Math.round((usable * display.xPanelShare) / 100) : usable;
-  const grids = [{ top: LAYOUT.top, height: xHeight, left: LAYOUT.left, right: LAYOUT.right }];
+  const grids = [{ top: layout.top, height: xHeight, left: layout.left, right: layout.right }];
   if (showMr) {
-    grids.push({ top: LAYOUT.top + xHeight + LAYOUT.gap, height: usable - xHeight, left: LAYOUT.left, right: LAYOUT.right });
+    grids.push({ top: layout.top + xHeight + layout.gap, height: usable - xHeight, left: layout.left, right: layout.right });
   }
   const axes = grids.map((_, index) => index);
   const lastAxis = axes.length - 1;
@@ -231,26 +274,25 @@ export default function buildXmrOption(input: XmrOptionInput): EChartsCoreOption
 
   const baseline = rows.map(row => bool(row.spc_baseline));
   const mrBaseline = baseline.map((flag, index) => index > 0 && flag && baseline[index - 1]);
-  const column = (name: string) => rows.map(row => num(row[name]));
 
   // hidden 0-1 axes for the baseline bands come after the value axes, one per panel; the bands are listed after the
   // data series (z keeps them behind) because the zoom slider previews the first series on its axis
   const bandAxis = (index: number) => grids.length + index;
   const series: (LineSeriesOption | BarSeriesOption)[] = [
     dataSeries(input.valueLabel || t('X'), rows, 'spc_x', 0, input),
-    limitLine(t('UCL'), column('spc_x_ucl'), 0, palette.limit, true),
-    limitLine(t('CL'), column('spc_x_cl'), 0, palette.textSecondary, false),
-    limitLine(t('LCL'), column('spc_x_lcl'), 0, palette.limit, true),
+    limitLine(t('UCL'), column('spc_x_ucl'), 0, palette.limit, true, !compact),
+    limitLine(t('CL'), column('spc_x_cl'), 0, palette.textSecondary, false, !compact),
+    limitLine(t('LCL'), column('spc_x_lcl'), 0, palette.limit, true, !compact),
     ...zoneLines(input),
-    ...specLines(input),
+    ...specLines(input, !compact),
   ];
   if (display.shadeBaseline) series.push(baselineBand(baseline, 0, bandAxis(0), palette.baseline));
   if (showMr) {
     series.push(
       dataSeries(t('Moving range'), rows, 'spc_mr', 1, input),
-      limitLine(t('UCL'), column('spc_mr_ucl'), 1, palette.limit, true),
-      limitLine(t('CL'), column('spc_mr_cl'), 1, palette.textSecondary, false),
-      limitLine(t('LCL'), column('spc_mr_lcl'), 1, palette.limit, true),
+      limitLine(t('UCL'), column('spc_mr_ucl'), 1, palette.limit, true, !compact),
+      limitLine(t('CL'), column('spc_mr_cl'), 1, palette.textSecondary, false, !compact),
+      limitLine(t('LCL'), column('spc_mr_lcl'), 1, palette.limit, true, !compact),
     );
     if (display.shadeBaseline) series.push(baselineBand(mrBaseline, 1, bandAxis(1), palette.baseline));
   }
@@ -267,7 +309,7 @@ export default function buildXmrOption(input: XmrOptionInput): EChartsCoreOption
       boundaryGap: true,
       axisLabel: { ...axisCommon.axisLabel, show: index === lastAxis, hideOverlap: true },
       axisTick: { show: index === lastAxis, alignWithLabel: true },
-      name: index === lastAxis ? input.xAxisTitle : '',
+      name: index === lastAxis && !compact ? input.xAxisTitle : '',
       nameLocation: 'middle',
       nameGap: 28,
       nameTextStyle: { color: palette.textSecondary },
@@ -279,7 +321,7 @@ export default function buildXmrOption(input: XmrOptionInput): EChartsCoreOption
         gridIndex: index,
         scale: index === 0,
         min: index === 0 ? undefined : 0,
-        name: index === 0 ? input.valueLabel : t('Moving range'),
+        name: compact ? '' : index === 0 ? input.valueLabel : t('Moving range'),
         nameLocation: 'middle',
         nameGap: 48,
         nameTextStyle: { color: palette.textSecondary },
@@ -296,7 +338,9 @@ export default function buildXmrOption(input: XmrOptionInput): EChartsCoreOption
     },
     dataZoom: [
       { type: 'inside', xAxisIndex: axes },
-      { type: 'slider', xAxisIndex: axes, height: LAYOUT.zoomHeight, bottom: 6, textStyle: { color: palette.textSecondary } },
+      ...(compact
+        ? []
+        : [{ type: 'slider', xAxisIndex: axes, height: LAYOUT.zoomHeight, bottom: 6, textStyle: { color: palette.textSecondary } }]),
     ],
     title: input.truncatedAt
       ? {

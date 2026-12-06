@@ -71,6 +71,7 @@ export default function transformProps(chartProps: ChartProps): SpcXmrChartProps
       xLabels: xLabels(rows, xLabel, temporal),
       valueLabel,
       xAxisTitle: xLabel,
+      width,
       height,
       display: {
         showMr: display.showMr !== false,

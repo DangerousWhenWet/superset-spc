@@ -1,5 +1,5 @@
 import type { LineSeriesOption } from 'echarts/charts';
-import buildXmrOption, { XmrOptionInput, XmrPalette } from '../src/plugin/xmrOption';
+import buildXmrOption, { COMPACT_WIDTH, XmrOptionInput, XmrPalette } from '../src/plugin/xmrOption';
 import { SpcXmrRow } from '../src/types';
 
 const palette: XmrPalette = {
@@ -33,27 +33,31 @@ const rows = [
   row(5, { spc_baseline: false, spc_x_rule_3: true, spc_any_signal: true }),
 ];
 
-function input(display: Partial<XmrOptionInput['display']> = {}): XmrOptionInput {
+function input(display: Partial<XmrOptionInput['display']> = {}, size: Partial<Pick<XmrOptionInput, 'width' | 'height'>> = {}): XmrOptionInput {
   return {
     rows,
     xLabels: rows.map(r => String(r.batch)),
     valueLabel: 'viscosity',
     xAxisTitle: 'batch',
+    width: 800,
     height: 600,
     palette,
     display: { showMr: true, xPanelShare: 60, shadeBaseline: true, showZones: false, ...display },
+    ...size,
   };
 }
 
 type Option = {
-  grid: { top: number; height: number }[];
+  grid: { top: number; height: number; left: number; right: number }[];
+  yAxis: { name?: string }[];
   series: LineSeriesOption[];
   tooltip: { formatter: (params: unknown) => string };
   dataZoom: { xAxisIndex: number[] }[];
   axisPointer: { link: unknown[] };
 };
 
-const build = (display?: Partial<XmrOptionInput['display']>) => buildXmrOption(input(display)) as unknown as Option;
+const build = (display?: Partial<XmrOptionInput['display']>, size?: Partial<Pick<XmrOptionInput, 'width' | 'height'>>) =>
+  buildXmrOption(input(display, size)) as unknown as Option;
 const byName = (option: Option, name: string, axis = 0) =>
   option.series.find(s => s.name === name && s.xAxisIndex === axis)!;
 
@@ -125,4 +129,23 @@ test('tooltip names the value, limits and signals in words', () => {
   expect(html).toContain('UCL 15');
   expect(html).toContain('Rule 1: beyond the control limits');
   expect(build().tooltip.formatter([{ dataIndex: 1 }])).toContain('Excluded from the limit calculation');
+});
+
+
+test('the right margin fits the longest end label', () => {
+  const short = build().grid[0].right;
+  const long = build({ lsl: 1234567.25 }).grid[0].right; // "LSL 1234567.25" is longer than "UCL 3.27"
+  expect(long).toBeGreaterThan(short);
+  expect(short).toBeLessThan(96);
+});
+
+test('narrow charts drop labels, titles and the zoom slider, and keep slim margins', () => {
+  const option = build({}, { width: COMPACT_WIDTH - 1 });
+  const [x] = option.grid;
+  expect(x.left + x.right).toBeLessThanOrEqual(60);
+  expect(option.series.every(s => !(s.endLabel as { show?: boolean } | undefined)?.show)).toBe(true);
+  expect(option.yAxis.every(axis => !axis.name)).toBe(true);
+  expect(option.dataZoom).toHaveLength(1);
+  // limits stay available in the tooltip
+  expect(option.tooltip.formatter([{ dataIndex: 3 }])).toContain('UCL 15');
 });
