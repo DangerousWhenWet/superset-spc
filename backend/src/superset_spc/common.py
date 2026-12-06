@@ -1,0 +1,181 @@
+'''
+Plumbing shared by the post-processing operations: option validation, which rows set the limits, and assembling the
+output (passed-through query columns, then the chart's columns prefixed with `spc_`).
+'''
+from dataclasses import dataclass
+from typing import Any, Callable, Iterable, List, Optional, Sequence
+
+import numpy as np
+import pandas as pd
+
+try:  # a clean HTTP 400 inside Superset; plain ValueError when used (or tested) without it
+    from superset.exceptions import InvalidPostProcessingError as OptionsError
+except ImportError:  # pragma: no cover - depends on the environment
+    OptionsError = ValueError  # pylint: disable=invalid-name
+
+PREFIX = 'spc_'
+BASELINE_MODES = ('all', 'first_n', 'x_range', 'column')
+
+
+def fail(operation: str, message: str) -> None:
+    '''Reject the request with a message naming the operation.'''
+    raise OptionsError(f'{operation}: {message}')
+
+
+def require_columns(operation: str, df: pd.DataFrame, option: str, columns: Sequence[Optional[str]]) -> None:
+    '''Fail unless every column named by `option` is in the query result.'''
+    missing = [column for column in columns if column not in df.columns]
+    if missing:
+        fail(operation, f'`{option}` must name columns of the query result; {missing!r} not found in {list(df.columns)}')
+
+
+def rules(operation: str, option: str, values: Iterable[int]) -> tuple:
+    '''Validated WECO rule numbers.'''
+    values = tuple(values)
+    if not set(values) <= {1, 2, 3, 4}:
+        fail(operation, f'`{option}` must only contain WECO rule numbers 1-4; got {list(values)}')
+    return values
+
+
+def numeric(column: pd.Series) -> pd.Series:
+    '''A query column as floats, positionally indexed; anything that is not a number becomes missing.'''
+    return pd.to_numeric(column, errors='coerce').reset_index(drop=True)
+
+
+@dataclass(frozen=True)
+class Shared:
+    '''Options every operation accepts: point order, series, and which points set the limits.'''
+    operation: str
+    x: Optional[str]
+    groupby: List[str]
+    baseline: dict
+    exclude: Optional[dict]
+
+    @property
+    def passed_through(self) -> List[str]:
+        '''Query columns repeated in the output ahead of the computed ones: groupby, then x.'''
+        return [*self.groupby, *([self.x] if self.x is not None else [])]
+
+
+def _validate_baseline(operation: str, df: pd.DataFrame, baseline: Optional[dict], x: Optional[str]) -> dict:
+    baseline = {'mode': 'all'} if baseline is None else baseline
+    mode = baseline.get('mode') if isinstance(baseline, dict) else None
+    if mode not in BASELINE_MODES:
+        fail(operation, f'`baseline` must be an object with a `mode` of {list(BASELINE_MODES)}; got {baseline!r}')
+    if mode == 'first_n' and not (isinstance(baseline.get('n'), int) and not isinstance(baseline['n'], bool)
+                                  and baseline['n'] >= 2):
+        fail(operation, f'`baseline.n` must be an integer of at least 2; got {baseline.get("n")!r}')
+    if mode == 'x_range':
+        if x is None:
+            fail(operation, '`baseline` mode "x_range" needs the `x` option')
+        if baseline.get('start') is None and baseline.get('end') is None:
+            fail(operation, '`baseline` mode "x_range" needs a `start`, an `end`, or both')
+    if mode == 'column':
+        require_columns(operation, df, 'baseline.column', [baseline.get('column')])
+    return baseline
+
+
+def _validate_exclude(operation: str, df: pd.DataFrame, exclude: Optional[dict], x: Optional[str]) -> Optional[dict]:
+    if exclude is None:
+        return None
+    if not isinstance(exclude, dict) or len(exclude) != 1 or not {'column', 'x'} >= set(exclude):
+        fail(operation, f'`exclude` must be {{"column": <name>}} or {{"x": [<values>]}}; got {exclude!r}')
+    if 'column' in exclude:
+        require_columns(operation, df, 'exclude.column', [exclude['column']])
+    elif x is None or not isinstance(exclude['x'], list):
+        fail(operation, '`exclude.x` must be a list of x values, and needs the `x` option')
+    return exclude
+
+
+def validate_shared(operation: str, df: pd.DataFrame, *, x: Optional[str], groupby: Optional[List[str]],
+                    baseline: Optional[dict], exclude: Optional[dict]) -> Shared:
+    '''Validated shared options; fails with a clear message on anything the chart cannot use.'''
+    groupby = list(groupby or [])
+    require_columns(operation, df, 'x', [x] if x is not None else [])
+    require_columns(operation, df, 'groupby', groupby)
+    shared = Shared(operation=operation, x=x, groupby=groupby, baseline=_validate_baseline(operation, df, baseline, x),
+                    exclude=_validate_exclude(operation, df, exclude, x))
+    passed = shared.passed_through
+    if len(set(passed)) < len(passed) or any(column.startswith(PREFIX) for column in passed):
+        fail(operation, f'`x` and `groupby` columns must be distinct and must not start with {PREFIX!r}; got '
+                        f'x={x!r}, groupby={groupby!r}')
+    return shared
+
+
+def _as_x_dtype(shared: Shared, column: pd.Series, values: List[Any]) -> List[Any]:
+    '''
+    Option values in the x column's type, so they compare correctly: chart controls send them as JSON numbers or as
+    text (e.g. "20" or "2026-03-31"). Missing values (None) stay missing.
+    '''
+    try:
+        if pd.api.types.is_datetime64_any_dtype(column):
+            return list(pd.to_datetime(values))
+        if pd.api.types.is_numeric_dtype(column):
+            return list(pd.to_numeric(pd.Series(values, dtype=object)))
+    except (ValueError, TypeError) as exc:
+        fail(shared.operation, f'x values {values!r} cannot be compared with the x column ({column.dtype}): {exc}')
+    return values
+
+
+def _flags(column: pd.Series) -> np.ndarray:
+    '''Boolean flags from a boolean (or 0/1) query column; missing counts as False.'''
+    return column.astype(object).where(column.notna(), False).astype(bool).to_numpy()
+
+
+def _excluded(part: pd.DataFrame, shared: Shared) -> np.ndarray:
+    '''Points the `exclude` option leaves out of the limit calculation (all False without it).'''
+    if shared.exclude is None:
+        return np.zeros(len(part), dtype=bool)
+    if 'column' in shared.exclude:
+        return _flags(part[shared.exclude['column']])
+    return part[shared.x].isin(_as_x_dtype(shared, part[shared.x], shared.exclude['x'])).to_numpy()
+
+
+def _limits_mask(part: pd.DataFrame, shared: Shared, excluded: np.ndarray) -> np.ndarray:
+    '''Which of the series' points the limits are computed from: the baseline, minus excluded points.'''
+    n, mode = len(part), shared.baseline['mode']
+    if mode == 'first_n':
+        mask = np.arange(n) < shared.baseline['n']
+    elif mode == 'x_range':
+        x = part[shared.x]
+        start, end = _as_x_dtype(shared, x, [shared.baseline.get('start'), shared.baseline.get('end')])
+        mask = np.ones(n, dtype=bool)
+        if start is not None and not pd.isna(start):
+            mask &= (x >= start).to_numpy()
+        if end is not None and not pd.isna(end):
+            mask &= (x <= end).to_numpy()
+    elif mode == 'column':
+        mask = _flags(part[shared.baseline['column']])
+    else:
+        mask = np.ones(n, dtype=bool)
+    return mask & ~excluded
+
+
+Compute = Callable[[pd.DataFrame, np.ndarray], pd.DataFrame]
+
+
+def apply_chart(df: pd.DataFrame, shared: Shared, compute: Compute,
+                fallback: Optional[Callable[[pd.DataFrame], pd.DataFrame]] = None) -> pd.DataFrame:
+    '''
+    Sort by x, split into series, and run `compute(part, limits_mask)` on each; it returns spc_core's (unprefixed) chart
+    columns, one row per row of `part`. When a series cannot get limits (ValueError) and `fallback` is given, a grouped
+    chart shows that series via `fallback(part)` instead of failing as a whole.
+    '''
+    if shared.x is not None:
+        df = df.sort_values(shared.x, kind='stable')
+    series = df.groupby(shared.groupby, sort=True, dropna=False) if shared.groupby else [((), df)]
+    frames = []
+    for _, part in series:
+        excluded = _excluded(part, shared)
+        try:
+            frame = compute(part, _limits_mask(part, shared, excluded))
+        except ValueError as exc:
+            if fallback is None or not shared.groupby:
+                fail(shared.operation, str(exc))
+            frame = fallback(part)
+        frame.insert(frame.columns.get_loc('baseline') + 1, 'excluded', excluded)
+        frame = frame.add_prefix(PREFIX)
+        for position, column in enumerate(shared.passed_through):
+            frame.insert(position, column, part[column].to_numpy())
+        frames.append(frame)
+    return pd.concat(frames, ignore_index=True)
