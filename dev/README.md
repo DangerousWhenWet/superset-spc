@@ -1,7 +1,7 @@
 # Local Superset development environment
 
 Runs Superset's lightweight Docker setup (`docker-compose-light.yml`) with superset-spc wired in. Expects the
-[spc-core](https://git.home.arpa/jbechen/spc) checkout next to this repo (`../spc`).
+[spc-core](https://github.com/DangerousWhenWet/spc) checkout next to this repo (`../spc`).
 
 ```bash
 dev/compose.sh up -d superset-light       # first run clones apache/superset (pinned in compose.sh) and builds the image

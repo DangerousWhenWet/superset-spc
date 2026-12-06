@@ -1,7 +1,7 @@
 # superset-spc
 
 Statistical process control (SPC) charts for [Apache Superset](https://superset.apache.org/), backed by
-[spc-core](https://git.home.arpa/jbechen/spc) for all of the math:
+[spc-core](https://github.com/DangerousWhenWet/spc) for all of the math:
 
 - **XmR Chart**: individual values and moving ranges, one measurement per row.
 - **X̄-R Chart**: subgroup averages and ranges, with subgroups formed by a column (lot, sample) or a timestamp and a time
@@ -60,14 +60,19 @@ docker compose -f deploy/compose.yml up -d                                 # htt
 
 If you already build a custom Superset image or frontend:
 
-1. Install `spc-core` and `superset-spc` into Superset's Python environment (from source for now:
-   `pip install ../spc ./backend`).
+1. Install the backend into Superset's Python environment: `pip install superset-spc` (spc-core comes with it).
 2. Add the configuration lines above. Without them, the SPC charts' data requests are rejected: the `operation`
    "Must be one of" Superset's built-in operations.
 3. Copy `frontend/` to `superset-frontend/plugins/plugin-chart-spc` in your Superset source, register it with
    `python3 deploy/register_plugins.py <path to superset-frontend>`, update the lockfile
    (`npm install --package-lock-only`), and build the frontend as usual (`npm ci && npm run build`).
    [deploy/Dockerfile](deploy/Dockerfile) does exactly this.
+
+## Releases
+
+[CHANGELOG.md](CHANGELOG.md) lists the changes in each release; [RELEASING.md](RELEASING.md) is the release procedure.
+The backend is published to PyPI as [superset-spc](https://pypi.org/project/superset-spc/); the frontend plugin is not
+published, as it is compiled into Superset from source.
 
 ## License
 
