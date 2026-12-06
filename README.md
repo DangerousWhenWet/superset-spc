@@ -6,6 +6,9 @@ Statistical process control (SPC) charts for [Apache Superset](https://superset.
 - **XmR Chart**: individual values and moving ranges, one measurement per row.
 - **X̄-R Chart**: subgroup averages and ranges, with subgroups formed by a column (lot, sample) or a timestamp and a time
   grain (hour, day, ...). Limits follow each subgroup's size.
+- **X̄-S Chart**: subgroup averages and standard deviations, for larger subgroups (about ten or more), formed the same
+  way. The database computes each subgroup's standard deviation (`STDDEV_SAMP`): Superset supports it on a dataset
+  column for PostgreSQL, MySQL, DuckDB, Redshift and SingleStore; on other databases, use a custom SQL value column.
 - **p Chart**: proportion nonconforming per subgroup, from two metrics (nonconforming and inspected counts).
 
 Each chart computes its limits from all points, the first N, an x-axis range or a flag column, or takes known values;
@@ -16,8 +19,8 @@ points with a known special cause can be left out of the limits; Western Electri
 ## How it fits together
 
 - **backend/**: the `superset-spc` Python package. It provides Superset post-processing operations (`spc_xmr`,
-  `spc_xbar_r`, `spc_p`) that compute control limits and rule signals with spc-core. Superset runs them through its
-  `EXTRA_PANDAS_POSTPROCESSING_OPS` setting, new in 7.0.
+  `spc_xbar_r`, `spc_xbar_s`, `spc_p`) that compute control limits and rule signals with spc-core. Superset runs them
+  through its `EXTRA_PANDAS_POSTPROCESSING_OPS` setting, new in 7.0.
 - **frontend/**: the `@superset-ui/plugin-chart-spc` chart plugin. It builds each chart's query and draws the result; it
   does no math. Superset cannot load chart plugins at runtime, so the plugin is compiled into Superset's frontend.
 - **deploy/**: a Docker image build and an example deployment.

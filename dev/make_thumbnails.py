@@ -1,9 +1,11 @@
 '''
-Render the chart picker thumbnails (light and dark, 600x600) of the three chart plugins from real chart results on the
-dev datasets, computed with spc-core:
-    XmR    viscosity (one reading per batch), limits from the trial batches, batch 4 left out of them
+Render the chart picker thumbnails (light and dark, 600x600) of the chart plugins from real chart results on the dev
+datasets, computed with spc-core:
+    XmR     viscosity (one reading per batch), limits from the trial batches, batch 4 left out of them
     X-bar/R piston rings (subgroups of 5), limits from the 25 trial samples
-    p      orange juice cans (samples of 50), limits from the 30 trial samples
+    X-bar/S piston rings less the 10 readings qcc's reference tests drop (subgroups of 3 to 5, so the limits step),
+            limits from the 25 trial samples
+    p       orange juice cans (samples of 50), limits from the 30 trial samples
 
 Needs matplotlib (`pip install -e 'backend[dev]'`). Run from the repo root:  .venv/bin/python dev/make_thumbnails.py
 '''
@@ -15,11 +17,13 @@ import numpy as np
 import pandas as pd
 from matplotlib.figure import Figure  # no pyplot: nothing is shown, and no GUI backend is needed
 
-from spc_core.charts import Panel, p_chart, xbar_r_from_values, xmr
+from spc_core.charts import Panel, p_chart, xbar_r_from_values, xbar_s_from_values, xmr
 
 DEV = pl.Path(__file__).parent
 DATASETS = DEV / 'datasets'
 IMAGES = DEV.parent / 'frontend' / 'src' / 'images'
+# (sample, reading within the sample), 1-based, as in spc-core's tests/fixtures/qcc_reference.R
+DROPPED_READINGS = [(2, 5), (5, 4), (5, 5), (9, 1), (12, 2), (12, 5), (17, 3), (21, 5), (24, 1), (24, 2)]
 
 
 @dataclass(frozen=True)
@@ -102,7 +106,7 @@ def render(thumbnail: Thumbnail) -> None:
 
 
 def thumbnails() -> List[Thumbnail]:
-    '''The three charts, from the dev datasets.'''
+    '''The charts, from the dev datasets.'''
     viscosity = pd.read_csv(DATASETS / 'viscosity.csv')
     kept = viscosity[viscosity['batch'] != 4]  # a known special cause, left out as in the dev demo
     individuals = xmr(kept['viscosity'].reset_index(drop=True), baseline=kept['trial'].to_numpy())
@@ -110,6 +114,10 @@ def thumbnails() -> List[Thumbnail]:
     rings = pd.read_csv(DATASETS / 'pistonrings.csv')
     trial_samples = rings.groupby('sample')['trial'].first().to_numpy()
     averages = xbar_r_from_values(rings['diameter'], rings['sample'], baseline=trial_samples)
+    reading = rings.groupby('sample').cumcount() + 1
+    dropped = pd.Series(list(zip(rings['sample'], reading))).isin(DROPPED_READINGS).to_numpy()
+    fewer = rings[~dropped]
+    deviations = xbar_s_from_values(fewer['diameter'], fewer['sample'], baseline=trial_samples)
 
     juice = pd.read_csv(DATASETS / 'orangejuice.csv')
     proportions = p_chart(juice['defective'], juice['size'], baseline=juice['trial'].to_numpy())
@@ -117,6 +125,7 @@ def thumbnails() -> List[Thumbnail]:
     return [
         Thumbnail('xmr', [(individuals.x, (1, 2, 3, 4)), (individuals.mr, (1,))], individuals.baseline.to_numpy()),
         Thumbnail('xbar-r', [(averages.xbar, (1, 2, 3, 4)), (averages.r, (1,))], averages.baseline.to_numpy()),
+        Thumbnail('xbar-s', [(deviations.xbar, (1, 2, 3, 4)), (deviations.s, (1,))], deviations.baseline.to_numpy()),
         Thumbnail('p', [(proportions.p, (1, 2, 3, 4))], proportions.baseline.to_numpy()),
     ]
 
