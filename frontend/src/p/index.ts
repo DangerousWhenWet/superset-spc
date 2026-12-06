@@ -4,8 +4,8 @@ import buildQuery from './buildQuery';
 import controlPanel from './controlPanel';
 import transformProps from './transformProps';
 import { SpcPFormData } from '../types';
-import thumbnail from '../images/thumbnail.png';
-import thumbnailDark from '../images/thumbnail-dark.png';
+import thumbnail from '../images/p.png';
+import thumbnailDark from '../images/p-dark.png';
 
 const metadata = new ChartMetadata({
   category: t('Evolution'),

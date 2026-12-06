@@ -17,6 +17,7 @@ Other commands:
 dev/compose.sh logs -f superset-light     # app logs
 dev/compose.sh restart superset-light     # pick up Python changes in spc-core or backend/
 dev/check_frontend.sh                     # lint, type-check and test the chart plugin in the frontend container
+.venv/bin/python dev/make_thumbnails.py   # re-render the chart picker thumbnails from the dev datasets
 dev/compose.sh down                       # stop (add -v to also delete the database volumes)
 ```
 

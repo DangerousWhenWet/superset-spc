@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pylint>=3.3"]
+dev = ["pytest>=8", "pylint>=3.3", "spc-core[matplotlib]"]  # matplotlib: dev/make_thumbnails.py
 
 [tool.setuptools.dynamic]
 version = { attr = "superset_spc.__version__" }
