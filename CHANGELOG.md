@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to superset-spc: the `superset-spc` Python package on PyPI (backend/) and the chart plugin
+(frontend/), which are versioned together. While the version is 0.x, a minor release (0.2, 0.3, ...) may change
+options or chart settings.
+
+## 0.1.0 (unreleased)
+
+First release, for Superset 7.0.
+
+- Charts: XmR, X̄-R, X̄-S and p, each with control limits and Western Electric rules 1-4, as Superset post-processing
+  operations (`spc_xmr`, `spc_xbar_r`, `spc_xbar_s`, `spc_p`) and chart plugins.
+- Subgroup charts form subgroups by a column (lot, sample) or a timestamp with a time grain; the database aggregates
+  each subgroup, and limits follow each subgroup's size.
+- Limits from all points, the first N, an x-axis range or a flag column, or from known values; points with a known
+  special cause can be left out of the limits.
+- A Docker image build on the official `apache/superset` image, and an example deployment with Postgres.

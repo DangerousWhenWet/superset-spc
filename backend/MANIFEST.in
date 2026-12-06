@@ -1,0 +1,3 @@
+# The sdist carries the test suite, to run against the built package.
+graft tests
+global-exclude __pycache__ *.py[cod]

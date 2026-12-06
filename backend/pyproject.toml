@@ -8,11 +8,30 @@ dynamic = ["version"]
 description = "Superset post-processing operations for statistical process control (SPC) charts, computed with spc-core."
 readme = "README.md"
 license = "Apache-2.0"
+license-files = ["LICENSE"]  # a copy of the repo root's LICENSE (tests/test_package.py keeps them identical)
+authors = [{ name = "Jeremy Bechen" }]
 requires-python = ">=3.11"
+keywords = ["superset", "apache superset", "statistical process control", "spc", "control chart"]
 dependencies = [
-    "spc-core>=0.1.0.dev0",
+    "spc-core>=0.1,<0.2",  # spc-core is 0.x: a minor release may change its API
     "pandas>=2.0",
 ]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Manufacturing",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+
+[project.urls]
+Homepage = "https://github.com/DangerousWhenWet/superset-spc"
+Source = "https://github.com/DangerousWhenWet/superset-spc"
+Issues = "https://github.com/DangerousWhenWet/superset-spc/issues"
+Changelog = "https://github.com/DangerousWhenWet/superset-spc/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "pylint>=3.3", "spc-core[matplotlib]"]  # matplotlib: dev/make_thumbnails.py
