@@ -190,3 +190,19 @@ def test_known_values_give_short_groupby_series_limits_too():
     out = spc_xmr(df, value='viscosity', x='batch', groupby=['line'], center=34.0, sigma=0.5)
     short = out[out['line'] == 'B']
     assert short['spc_x_ucl'].tolist() == [pytest.approx(35.5)]
+
+
+def test_x_values_given_as_text_are_converted_for_numeric_x():
+    as_text = spc_xmr(_query_result(), value='viscosity', x='batch',
+                      baseline={'mode': 'x_range', 'start': '3', 'end': '6'}, exclude={'x': ['4']})
+    as_numbers = spc_xmr(_query_result(), value='viscosity', x='batch',
+                         baseline={'mode': 'x_range', 'start': 3, 'end': 6}, exclude={'x': [4]})
+    pd.testing.assert_frame_equal(as_text, as_numbers)
+    assert as_text['spc_baseline'].tolist() == [False, False, True, False, True, True, False, False, False, False]
+
+
+@pytest.mark.parametrize('baseline', [{'mode': 'x_range', 'end': 'March'}, {'mode': 'x_range', 'end': 'soon'}])
+def test_x_values_that_do_not_fit_the_x_column_are_rejected(baseline):
+    df = _query_result().assign(day=pd.date_range('2026-01-01', periods=len(VISCOSITY), freq='D'))
+    with pytest.raises(ValueError, match='cannot be compared with the x column'):
+        spc_xmr(df, value='viscosity', x='day' if baseline['end'] == 'soon' else 'batch', baseline=baseline)

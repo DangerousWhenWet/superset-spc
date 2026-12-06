@@ -1,39 +1,62 @@
+import { GenericDataType } from '@apache-superset/core/common';
 import { supersetTheme } from '@apache-superset/core/theme';
 import { ChartProps } from '@superset-ui/core';
 import transformProps from '../src/plugin/transformProps';
 
 const rows = [
-  { batch: 1, spc_x: 34.05, spc_x_cl: 34.1, spc_any_signal: false },
-  { batch: 2, spc_x: 34.4, spc_x_cl: 34.1, spc_any_signal: false },
+  { batch: 1, spc_x: 34.05, spc_x_cl: 34.1, spc_x_ucl: 35.2, spc_x_lcl: 33.0, spc_baseline: true },
+  { batch: 2, spc_x: 34.4, spc_x_cl: 34.1, spc_x_ucl: 35.2, spc_x_lcl: 33.0, spc_baseline: true },
 ];
 
-function chartProps(formData: Record<string, unknown>, data: unknown[] = rows) {
+function chartProps(formData: Record<string, unknown>, query: Record<string, unknown> = { data: rows }) {
   return new ChartProps({
     width: 800,
     height: 600,
     formData: { datasource: '1__table', viz_type: 'spc_xmr', ...formData },
-    queriesData: [{ data }],
+    queriesData: [query],
     theme: supersetTheme,
   });
 }
 
-test('passes the spc_xmr rows and column labels through', () => {
-  const props = transformProps(
-    chartProps({ x_column: 'batch', value_column: 'viscosity', row_limit: 500 }),
-  );
-  expect(props).toEqual({
-    width: 800,
-    height: 600,
-    rows,
-    xLabel: 'batch',
-    valueLabel: 'viscosity',
-    rowLimit: 500,
-  });
+type Option = {
+  grid: unknown[];
+  xAxis: { data: string[] }[];
+  yAxis: { name: string }[];
+  title?: { subtext: string };
+  series: { name: string; lineStyle?: { color?: string } }[];
+};
+
+test('builds a two-panel chart labelled from the controls, themed from Superset', () => {
+  const { width, height, echartOptions } = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity' }));
+  const option = echartOptions as Option;
+  expect([width, height]).toEqual([800, 600]);
+  expect(option.grid).toHaveLength(2);
+  expect(option.xAxis[0].data).toEqual(['1', '2']);
+  expect(option.yAxis.map(axis => axis.name)).toEqual(['viscosity', 'Moving range']);
+  expect(option.series.find(s => s.name === 'UCL')?.lineStyle?.color).toBe(supersetTheme.colorError);
+  expect(option.title).toBeUndefined();
 });
 
-test('handles an empty result and missing controls', () => {
-  const props = transformProps(chartProps({}, []));
-  expect(props.rows).toEqual([]);
-  expect(props.xLabel).toBe('');
-  expect(props.rowLimit).toBeUndefined();
+test('display controls and defaults for charts saved before they existed', () => {
+  const single = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity', show_mr: false }));
+  expect((single.echartOptions as Option).grid).toHaveLength(1);
+  const withSpecs = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity', lsl: '33.5', usl: 35 }));
+  const names = (withSpecs.echartOptions as Option).series.map(s => s.name);
+  expect(names).toEqual(expect.arrayContaining(['LSL', 'USL']));
+});
+
+test('notes when the row limit cut off older points', () => {
+  const props = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity', row_limit: 2 }));
+  expect((props.echartOptions as Option).title?.subtext).toBe('Showing the latest 2 points');
+});
+
+test('formats temporal x values as dates', () => {
+  const day = Date.UTC(2026, 2, 31);
+  const props = transformProps(
+    chartProps(
+      { x_column: 'day', value_column: 'viscosity' },
+      { data: [{ ...rows[0], day }], colnames: ['day', 'spc_x'], coltypes: [GenericDataType.Temporal, GenericDataType.Numeric] },
+    ),
+  );
+  expect((props.echartOptions as Option).xAxis[0].data[0]).toMatch(/2026/);
 });
