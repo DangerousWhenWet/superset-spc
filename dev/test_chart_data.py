@@ -67,7 +67,13 @@ def _same(a, b):
 
 @pytest.mark.parametrize('columns, options', [
     (('batch', 'viscosity'), {'value': 'viscosity', 'x': 'batch'}),
-    (('trial', 'batch', 'viscosity'), {'value': 'viscosity', 'x': 'batch', 'groupby': ['trial'], 'baseline_points': 10}),
+    (('trial', 'batch', 'viscosity'), {'value': 'viscosity', 'x': 'batch', 'groupby': ['trial'],
+                                       'baseline': {'mode': 'first_n', 'n': 10}}),
+    (('trial', 'batch', 'viscosity'), {'value': 'viscosity', 'x': 'batch',
+                                       'baseline': {'mode': 'column', 'column': 'trial'}, 'exclude': {'x': [4]}}),
+    (('batch', 'viscosity'), {'value': 'viscosity', 'x': 'batch', 'baseline': {'mode': 'x_range', 'end': 20},
+                              'center': 34.0}),
+    (('batch', 'viscosity'), {'value': 'viscosity', 'x': 'batch', 'center': 34.0, 'sigma': 0.45}),
 ])
 def test_response_matches_spc_xmr_run_locally(client, dataset_id, columns, options):
     result = chart_data(client, dataset_id, columns=columns, **options)
@@ -88,7 +94,7 @@ def test_raw_records_query_does_not_group(client, dataset_id):
 def test_qcc_viscosity_example_through_superset(client, dataset_id):
     # qcc vignette, third individuals example: batch 4 removed, limits from the 19 remaining trial batches
     result = chart_data(client, dataset_id, filters=[{'col': 'batch', 'op': '!=', 'val': 4}],
-                        value='viscosity', x='batch', baseline_points=19)
+                        value='viscosity', x='batch', baseline={'mode': 'first_n', 'n': 19})
     rows = result['data']
     assert len(rows) == 34
     assert round(rows[0]['spc_x_cl'], 5) == 33.98947
