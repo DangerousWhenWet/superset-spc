@@ -1,0 +1,9 @@
+# The image build (deploy/Dockerfile) only needs these; everything else (the superset/ checkout, venvs) stays out.
+*
+!backend/pyproject.toml
+!backend/README.md
+!backend/src
+!frontend
+!deploy/register_plugins.py
+**/__pycache__
+**/node_modules

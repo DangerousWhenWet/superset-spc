@@ -52,6 +52,23 @@ With the environment up and the datasets loaded:
 
 `SUPERSET_URL`, `SUPERSET_USERNAME` and `SUPERSET_PASSWORD` override the defaults.
 
+### Against the Docker image
+
+The same tests run against the example deployment of the built image (see the top-level README), with the dev
+datasets loaded into its Postgres. Stop the dev environment first if memory is tight (`dev/compose.sh stop`):
+
+```bash
+deploy/build.sh
+export SUPERSET_SECRET_KEY=$(openssl rand -base64 42) ADMIN_PASSWORD=admin SUPERSET_PORT=8090
+docker compose -f deploy/compose.yml up -d
+export SUPERSET_URL=http://localhost:8090 \
+       SPC_PSQL="docker compose -f deploy/compose.yml exec -T db psql -U superset -d superset" \
+       SPC_DATA_URI=postgresql+psycopg2://superset:superset@db:5432/superset
+python3 dev/load_datasets.py
+.venv/bin/pytest dev
+docker compose -f deploy/compose.yml down -v   # remove it again, database included
+```
+
 ## Query contract for the chart plugin
 
 The XmR chart requests raw individual values **without** a `metrics` key (or with `"metrics": null`). An empty list

@@ -1,16 +1,70 @@
 # superset-spc
 
 Statistical process control (SPC) charts for [Apache Superset](https://superset.apache.org/), backed by
-[spc-core](https://git.home.arpa/jbechen/spc) for all of the math.
+[spc-core](https://git.home.arpa/jbechen/spc) for all of the math:
 
-> **Status:** early development. Targets Superset 7.0.
+- **XmR Chart**: individual values and moving ranges, one measurement per row.
+- **X̄-R Chart**: subgroup averages and ranges, with subgroups formed by a column (lot, sample) or a timestamp and a time
+  grain (hour, day, ...). Limits follow each subgroup's size.
+- **p Chart**: proportion nonconforming per subgroup, from two metrics (nonconforming and inspected counts).
+
+Each chart computes its limits from all points, the first N, an x-axis range or a flag column, or takes known values;
+points with a known special cause can be left out of the limits; Western Electric rules 1-4 flag signals.
+
+> **Status:** early development. Requires Superset 7.0 (currently built and tested on 7.0.0rc3).
 
 ## How it fits together
 
-- **backend/**: the `superset-spc` Python package. It provides Superset post-processing operations (registered through
-  Superset's `EXTRA_PANDAS_POSTPROCESSING_OPS` setting) that compute control limits and rule signals with spc-core.
-- **frontend/**: the `superset-plugin-chart-spc` chart plugin. It builds the query and draws the chart; it does no math.
-- **dev/**: configuration and scripts for running a local Superset development environment with both pieces installed.
+- **backend/**: the `superset-spc` Python package. It provides Superset post-processing operations (`spc_xmr`,
+  `spc_xbar_r`, `spc_p`) that compute control limits and rule signals with spc-core. Superset runs them through its
+  `EXTRA_PANDAS_POSTPROCESSING_OPS` setting, new in 7.0.
+- **frontend/**: the `@superset-ui/plugin-chart-spc` chart plugin. It builds each chart's query and draws the result; it
+  does no math. Superset cannot load chart plugins at runtime, so the plugin is compiled into Superset's frontend.
+- **deploy/**: a Docker image build and an example deployment.
+- **dev/**: a local Superset development environment with both pieces wired in (see [dev/README.md](dev/README.md)).
+
+## Installing
+
+### Option A: the Docker image
+
+`deploy/build.sh` builds an image from the official `apache/superset` image of the same release: it installs spc-core
+and superset-spc into Superset's Python environment and replaces the frontend with one rebuilt from Superset's source
+with the chart plugin added. It expects the spc-core checkout next to this repo (or `SPC_CORE_DIR`).
+
+```bash
+deploy/build.sh                      # superset-spc:7.0.0rc3-<version>; SUPERSET_VERSION=... for another release
+```
+
+The frontend build needs a lot of memory (Superset allows webpack 8 GB) and takes a while the first time.
+
+The image still needs a Superset configuration that registers the operations, alongside your usual settings:
+
+```python
+from superset_spc import OPERATIONS as SPC_OPERATIONS
+
+EXTRA_PANDAS_POSTPROCESSING_OPS = [*SPC_OPERATIONS]
+```
+
+[deploy/superset_config.py](deploy/superset_config.py) is a complete minimal example, and
+[deploy/compose.yml](deploy/compose.yml) runs it with Postgres:
+
+```bash
+export SUPERSET_SECRET_KEY=$(openssl rand -base64 42) ADMIN_PASSWORD=...   # keep the secret key
+docker compose -f deploy/compose.yml up -d                                 # http://localhost:8088, user admin
+```
+
+### Option B: your own Superset build
+
+If you already build a custom Superset image or frontend:
+
+1. Install `spc-core` and `superset-spc` into Superset's Python environment (from source for now:
+   `pip install ../spc ./backend`).
+2. Add the configuration lines above. Without them, the SPC charts' data requests are rejected: the `operation`
+   "Must be one of" Superset's built-in operations.
+3. Copy `frontend/` to `superset-frontend/plugins/plugin-chart-spc` in your Superset source, register it with
+   `python3 deploy/register_plugins.py <path to superset-frontend>`, update the lockfile
+   (`npm install --package-lock-only`), and build the frontend as usual (`npm ci && npm run build`).
+   [deploy/Dockerfile](deploy/Dockerfile) does exactly this.
 
 ## License
 
