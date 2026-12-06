@@ -1,0 +1,26 @@
+{
+  "name": "@superset-ui/plugin-chart-spc",
+  "version": "0.1.0",
+  "description": "Statistical process control (SPC) charts for Apache Superset; limits and signals are computed by the superset-spc backend.",
+  "keywords": [
+    "superset",
+    "spc",
+    "control chart"
+  ],
+  "license": "Apache-2.0",
+  "private": true,
+  "files": [
+    "esm",
+    "lib"
+  ],
+  "main": "lib/index.js",
+  "module": "esm/index.js",
+  "peerDependencies": {
+    "@apache-superset/core": "*",
+    "@superset-ui/chart-controls": "*",
+    "@superset-ui/core": "*",
+    "@types/react": "*",
+    "echarts": "*",
+    "react": "^18.3.0"
+  }
+}
