@@ -4,8 +4,8 @@ import buildQuery from './buildQuery';
 import controlPanel from './controlPanel';
 import transformProps from './transformProps';
 import { SpcXmrFormData } from '../types';
-import thumbnail from '../images/thumbnail.png';
-import thumbnailDark from '../images/thumbnail-dark.png';
+import thumbnail from '../images/xmr.png';
+import thumbnailDark from '../images/xmr-dark.png';
 
 const metadata = new ChartMetadata({
   category: t('Evolution'),
