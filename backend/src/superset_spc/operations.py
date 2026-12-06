@@ -88,9 +88,17 @@ def _validate_exclude(df: pd.DataFrame, exclude: Optional[dict], x: Optional[str
 
 
 def _as_x_dtype(column: pd.Series, values: List[Any]) -> List[Any]:
-    '''Option values (JSON numbers or strings) in the x column's type, so they compare correctly.'''
-    if pd.api.types.is_datetime64_any_dtype(column):
-        return list(pd.to_datetime(values))
+    '''
+    Option values in the x column's type, so they compare correctly: chart controls send them as JSON numbers or as
+    text (e.g. "20" or "2026-03-31"). Missing values (None) stay missing.
+    '''
+    try:
+        if pd.api.types.is_datetime64_any_dtype(column):
+            return list(pd.to_datetime(values))
+        if pd.api.types.is_numeric_dtype(column):
+            return list(pd.to_numeric(pd.Series(values, dtype=object)))
+    except (ValueError, TypeError) as exc:
+        _fail(f'x values {values!r} cannot be compared with the x column ({column.dtype}): {exc}')
     return values
 
 
