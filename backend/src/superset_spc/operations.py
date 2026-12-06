@@ -20,11 +20,12 @@ from typing import Dict, Iterable, List, Optional
 import numpy as np
 import pandas as pd
 
-from spc_core.charts import p_chart, xbar_r, xmr
+from spc_core.charts import p_chart, xbar_r, xbar_s, xmr
 from superset_spc.common import apply_chart, fail, numeric, require_columns, validate_shared
 from superset_spc.common import rules as validate_rules
 
 XBAR_R_STATS = ('n', 'mean', 'min', 'max')
+XBAR_S_STATS = ('n', 'mean', 'std')
 
 
 def spc_xmr(df: pd.DataFrame, *, value: str, x: Optional[str] = None, groupby: Optional[List[str]] = None,
@@ -66,6 +67,14 @@ def spc_xmr(df: pd.DataFrame, *, value: str, x: Optional[str] = None, groupby: O
     return apply_chart(df, shared, compute, fallback=no_limits)
 
 
+def _subgroup_rows(operation: str, df: pd.DataFrame, stats: Dict[str, str], names: tuple) -> pd.DataFrame:
+    '''Check the `stats` option names the query's aggregate columns; keep the subgroups with observations (n >= 1).'''
+    if not isinstance(stats, dict) or set(stats) != set(names):
+        fail(operation, f'`stats` must name the {list(names)} columns; got {stats!r}')
+    require_columns(operation, df, 'stats', [stats[key] for key in names])
+    return df[pd.to_numeric(df[stats['n']], errors='coerce') >= 1]
+
+
 def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = None,
                groupby: Optional[List[str]] = None, baseline: Optional[dict] = None, exclude: Optional[dict] = None,
                center: Optional[float] = None, sigma: Optional[float] = None, sigma_method: str = 'mvlue',
@@ -83,10 +92,7 @@ def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
     Chart columns: xbar, xbar_cl, xbar_ucl, xbar_lcl, xbar_rule_<k>..., r, r_cl, r_ucl, r_lcl, r_rule_<k>..., n,
     baseline, excluded, any_signal (each prefixed with `spc_`). Limits vary with each subgroup's size.
     '''
-    if not isinstance(stats, dict) or set(stats) != set(XBAR_R_STATS):
-        fail('spc_xbar_r', f'`stats` must name the {list(XBAR_R_STATS)} columns; got {stats!r}')
-    require_columns('spc_xbar_r', df, 'stats', [stats[key] for key in XBAR_R_STATS])
-    df = df[pd.to_numeric(df[stats['n']], errors='coerce') >= 1]
+    df = _subgroup_rows('spc_xbar_r', df, stats, XBAR_R_STATS)
     shared = validate_shared('spc_xbar_r', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude)
     xbar_rules = validate_rules('spc_xbar_r', 'xbar_rules', xbar_rules)
     r_rules = validate_rules('spc_xbar_r', 'r_rules', r_rules)
@@ -95,6 +101,38 @@ def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
         ranges = numeric(part[stats['max']]) - numeric(part[stats['min']])
         return xbar_r(numeric(part[stats['mean']]), ranges, numeric(part[stats['n']]), baseline=mask, center=center,
                       sigma=sigma, sigma_method=sigma_method, xbar_rules=xbar_rules, r_rules=r_rules).to_frame()
+
+    return apply_chart(df, shared, compute)
+
+
+def spc_xbar_s(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = None,
+               groupby: Optional[List[str]] = None, baseline: Optional[dict] = None, exclude: Optional[dict] = None,
+               center: Optional[float] = None, sigma: Optional[float] = None, sigma_method: str = 'mvlue',
+               xbar_rules: Iterable[int] = (1, 2, 3, 4), s_rules: Iterable[int] = (1,)) -> pd.DataFrame:
+    '''
+    X-bar/S chart over one row per subgroup, as SQL aggregates it (e.g. GROUP BY lot, or by hour of a timestamp).
+
+    Options (besides the shared ones; `x` is the subgroup column):
+        stats: the query's per-subgroup aggregate columns {"n": COUNT, "mean": AVG, "std": STDDEV_SAMP} of the
+           measured value. Subgroups without observations (n = 0) are left out; a single observation has no standard
+           deviation (SQL gives NULL), so it is plotted on the averages panel only.
+        center, sigma: known values ("standards given") used instead of estimates, each independently.
+        sigma_method: "mvlue" (default; standard deviations weighted by their precision), "uwave" (plain average) or
+           "rmsdf" (pooled), as in qcc.
+        xbar_rules / s_rules: WECO rules to evaluate on the averages and standard deviations panels.
+
+    Chart columns: xbar, xbar_cl, xbar_ucl, xbar_lcl, xbar_rule_<k>..., s, s_cl, s_ucl, s_lcl, s_rule_<k>..., n,
+    baseline, excluded, any_signal (each prefixed with `spc_`). Limits vary with each subgroup's size.
+    '''
+    df = _subgroup_rows('spc_xbar_s', df, stats, XBAR_S_STATS)
+    shared = validate_shared('spc_xbar_s', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude)
+    xbar_rules = validate_rules('spc_xbar_s', 'xbar_rules', xbar_rules)
+    s_rules = validate_rules('spc_xbar_s', 's_rules', s_rules)
+
+    def compute(part: pd.DataFrame, mask: np.ndarray) -> pd.DataFrame:
+        return xbar_s(numeric(part[stats['mean']]), numeric(part[stats['std']]), numeric(part[stats['n']]),
+                      baseline=mask, center=center, sigma=sigma, sigma_method=sigma_method, xbar_rules=xbar_rules,
+                      s_rules=s_rules).to_frame()
 
     return apply_chart(df, shared, compute)
 

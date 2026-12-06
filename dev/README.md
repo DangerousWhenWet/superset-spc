@@ -74,6 +74,13 @@ docker compose -f deploy/compose.yml down -v   # remove it again, database inclu
 The XmR chart requests raw individual values **without** a `metrics` key (or with `"metrics": null`). An empty list
 (`"metrics": []`) makes Superset `GROUP BY` every selected column, which silently merges identical readings.
 
-The X̄-R and p charts let the database aggregate instead: one row per subgroup, grouped by the subgroup column (with
-its time grain applied). X̄-R requests `COUNT`, `AVG`, `MIN` and `MAX` of the measured column (labelled `__spc_n`,
-`__spc_mean`, `__spc_min`, `__spc_max`); p requests the user's Nonconforming and Inspected metrics.
+The X̄-R, X̄-S and p charts let the database aggregate instead: one row per subgroup, grouped by the subgroup column
+(with its time grain applied). X̄-R requests `COUNT`, `AVG`, `MIN` and `MAX` of the measured column (labelled
+`__spc_n`, `__spc_mean`, `__spc_min`, `__spc_max`); X̄-S requests `COUNT`, `AVG` and `STDDEV_SAMP` (`__spc_n`,
+`__spc_mean`, `__spc_std`); p requests the user's Nonconforming and Inspected metrics.
+
+These are SIMPLE metrics on a dataset column, so Superset quotes the column for the database. `STDDEV_SAMP` is one of
+Superset 7.0's extended aggregates, which each database engine spec enables only once verified (PostgreSQL, MySQL,
+DuckDB, Redshift, SingleStore); elsewhere Superset rejects it with "The STDDEV_SAMP aggregate is not supported on this
+database". A custom SQL value column becomes SQL metrics (`STDDEV_SAMP(<expression>)`), sent to the database as
+written.

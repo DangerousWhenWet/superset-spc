@@ -9,16 +9,20 @@ import {
 /** Visualization type keys the plugins are registered under (stored as `viz_type` on saved charts). */
 export const SPC_XMR_VIZ_TYPE = 'spc_xmr';
 export const SPC_XBAR_R_VIZ_TYPE = 'spc_xbar_r';
+export const SPC_XBAR_S_VIZ_TYPE = 'spc_xbar_s';
 export const SPC_P_VIZ_TYPE = 'spc_p';
 
 /** Names of the backend post-processing operations (superset-spc, registered via EXTRA_PANDAS_POSTPROCESSING_OPS). */
 export const SPC_XMR_OPERATION = 'spc_xmr';
 export const SPC_XBAR_R_OPERATION = 'spc_xbar_r';
+export const SPC_XBAR_S_OPERATION = 'spc_xbar_s';
 export const SPC_P_OPERATION = 'spc_p';
 
 export type BaselineMode = 'all' | 'first_n' | 'x_range' | 'column';
 export type ExcludeMode = 'none' | 'column' | 'x';
 export type SigmaMethod = 'mvlue' | 'uwave';
+/** X-bar/S also offers the pooled standard deviation. */
+export type SSigmaMethod = SigmaMethod | 'rmsdf';
 export type WecoRule = 1 | 2 | 3 | 4;
 
 /** Text controls may hold a number or the text typed so far. */
@@ -72,6 +76,21 @@ export type SpcXbarRFormData = SharedFormData & {
   show_r?: boolean;
 };
 
+export type SpcXbarSFormData = SharedFormData & {
+  x_axis?: QueryFormColumn;
+  time_grain_sqla?: string;
+  value_column?: QueryFormColumn;
+  known_center?: NumberText;
+  known_sigma?: NumberText;
+  sigma_method?: SSigmaMethod;
+  xbar_rule_1?: boolean;
+  xbar_rule_2?: boolean;
+  xbar_rule_3?: boolean;
+  xbar_rule_4?: boolean;
+  s_rule_1?: boolean;
+  show_s?: boolean;
+};
+
 export type SpcPFormData = SharedFormData & {
   x_axis?: QueryFormColumn;
   time_grain_sqla?: string;
@@ -118,6 +137,15 @@ export interface SpcXbarROperationOptions extends SharedOperationOptions {
   r_rules?: WecoRule[];
 }
 
+export interface SpcXbarSOperationOptions extends SharedOperationOptions {
+  stats: { n: string; mean: string; std: string };
+  center?: number;
+  sigma?: number;
+  sigma_method?: SSigmaMethod;
+  xbar_rules?: WecoRule[];
+  s_rules?: WecoRule[];
+}
+
 /** Options of the backend `spc_p` operation (see superset_spc.operations.spc_p). */
 export interface SpcPOperationOptions extends SharedOperationOptions {
   nonconforming: string;
@@ -134,6 +162,7 @@ export interface SpcPOperationOptions extends SharedOperationOptions {
 export type SpcPostProcessingRule =
   | { operation: typeof SPC_XMR_OPERATION; options: SpcXmrOperationOptions }
   | { operation: typeof SPC_XBAR_R_OPERATION; options: SpcXbarROperationOptions }
+  | { operation: typeof SPC_XBAR_S_OPERATION; options: SpcXbarSOperationOptions }
   | { operation: typeof SPC_P_OPERATION; options: SpcPOperationOptions };
 
 export function toPostProcessingRule(rule: SpcPostProcessingRule): PostProcessingRule {

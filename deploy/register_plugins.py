@@ -5,7 +5,8 @@ Superset's frontend only knows the chart plugins listed in its package.json and 
 `superset-frontend` directory, with this repo's frontend/ placed (or mounted) at plugins/plugin-chart-spc, this script
 makes those two edits:
     1. package.json: a `file:` dependency on plugins/plugin-chart-spc
-    2. MainPreset.ts: import the plugins and register them under the `spc_xmr`, `spc_xbar_r` and `spc_p` viz types
+    2. MainPreset.ts: import the plugins and register them under the `spc_xmr`, `spc_xbar_r`, `spc_xbar_s` and `spc_p`
+       viz types
 The caller then brings package-lock.json up to date (`npm install --package-lock-only`), since `npm ci` refuses a
 lockfile that does not match package.json. It exits with status 0 whether or not anything changed, and prints which.
 
@@ -14,16 +15,18 @@ Used by the Docker image build (deploy/Dockerfile) and by the dev environment (d
 '''
 import json
 import pathlib as pl
+import re
 import sys
 
 PACKAGE = '@superset-ui/plugin-chart-spc'
 PACKAGE_DIR = 'file:./plugins/plugin-chart-spc'
-PLUGINS = {'spc_xmr': 'SpcXmrChartPlugin', 'spc_xbar_r': 'SpcXbarRChartPlugin', 'spc_p': 'SpcPChartPlugin'}
+PLUGINS = {'spc_xmr': 'SpcXmrChartPlugin', 'spc_xbar_r': 'SpcXbarRChartPlugin', 'spc_xbar_s': 'SpcXbarSChartPlugin',
+           'spc_p': 'SpcPChartPlugin'}
 PRESET_IMPORT = f"import {{ {', '.join(PLUGINS.values())} }} from '{PACKAGE}';\n"
 PRESET_REGISTRATION = ''.join(f"        new {plugin}().configure({{ key: '{key}' }}),\n" for key, plugin in PLUGINS.items())
-# what earlier versions of this script added, replaced on re-run
-OLD_PRESET_LINES = (f"import {{ SpcXmrChartPlugin }} from '{PACKAGE}';\n",
-                    "        new SpcXmrChartPlugin().configure({ key: 'spc_xmr' }),\n")
+# what earlier versions of this script added (fewer plugins), replaced on re-run
+OLD_PRESET_LINES = re.compile(rf"^import {{ [\w, ]+ }} from '{re.escape(PACKAGE)}';\n"
+                              r"|^        new Spc\w+ChartPlugin\(\)\.configure\(\{ key: 'spc_\w+' \}\),\n", re.MULTILINE)
 # Superset code the additions are placed next to
 IMPORT_ANCHOR = "import TimeTableChartPlugin from '../TimeTable';\n"
 REGISTRATION_ANCHOR = '        ...experimentalPlugins,\n'
@@ -47,8 +50,7 @@ def patch_preset(frontend: pl.Path) -> bool:
     text = preset.read_text()
     if PRESET_IMPORT in text and PRESET_REGISTRATION in text:
         return False
-    for line in OLD_PRESET_LINES:
-        text = text.replace(line, '')
+    text = OLD_PRESET_LINES.sub('', text)
     for anchor, addition, after in ((IMPORT_ANCHOR, PRESET_IMPORT, True),
                                     (REGISTRATION_ANCHOR, PRESET_REGISTRATION, False)):
         if addition in text:

@@ -1,5 +1,5 @@
 '''
-End-to-end: chart data requests through a running dev Superset using the spc_xmr post-processing operation.
+End-to-end: chart data requests through a running dev Superset using the SPC post-processing operations.
 
 Needs the dev environment up and the datasets loaded (dev/load_datasets.py); skipped otherwise.
 '''
@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from superset_api import SupersetClient, SupersetError, is_reachable
-from superset_spc import spc_p, spc_xbar_r, spc_xmr
+from superset_spc import spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
 
 pytestmark = pytest.mark.skipif(not is_reachable(), reason='no dev Superset reachable at SUPERSET_URL')
 VISCOSITY_CSV = pl.Path(__file__).parent / 'datasets' / 'viscosity.csv'
@@ -120,6 +120,7 @@ def test_unregistered_operation_is_rejected(client, dataset_id):
 
 DATASETS = pl.Path(__file__).parent / 'datasets'
 XBAR_R_STATS = {'n': '__spc_n', 'mean': '__spc_mean', 'min': '__spc_min', 'max': '__spc_max'}
+XBAR_S_STATS = {'n': '__spc_n', 'mean': '__spc_mean', 'std': '__spc_std'}
 
 
 def _metric(column, aggregate, label):
@@ -183,6 +184,49 @@ def test_xbar_r_with_time_grain_subgroups(client):
     assert result['rowcount'] == 40  # one subgroup per hour
     assert [r['spc_xbar'] for r in result['data']] == pytest.approx([r['spc_xbar'] for r in by_sample['data']])
     assert result['data'][0]['spc_xbar_ucl'] == pytest.approx(by_sample['data'][0]['spc_xbar_ucl'])
+
+
+S_METRICS = [_metric('diameter', 'COUNT', '__spc_n'), _metric('diameter', 'AVG', '__spc_mean'),
+             _metric('diameter', 'STDDEV_SAMP', '__spc_std')]
+
+
+def _assert_rows_match(result, expected, x):
+    assert result['colnames'] == list(expected.columns)
+    assert result['rowcount'] == len(expected)
+    for row, (_, want) in zip(result['data'], expected.iterrows()):
+        mismatches = {k: (row[k], want[k]) for k in expected.columns
+                      if not (_same(row[k], _plain(want[k])) or row[k] == pytest.approx(_plain(want[k]), rel=1e-9))}
+        assert not mismatches, f'{x} {want[x]}: {mismatches}'
+
+
+def test_xbar_s_from_sql_aggregates_matches_local_and_qcc(client):
+    options = {'stats': XBAR_S_STATS, 'x': 'sample', 'baseline': {'mode': 'first_n', 'n': 25}, 'sigma_method': 'uwave'}
+    result = aggregated(client, 'pistonrings', 'sample', S_METRICS, operation='spc_xbar_s', options=options)
+    rings = pd.read_csv(DATASETS / 'pistonrings.csv')
+    local = rings.groupby('sample')['diameter'].agg(__spc_n='count', __spc_mean='mean', __spc_std='std').reset_index()
+    # the database's STDDEV_SAMP and pandas' std differ in the last bits, hence the relative tolerance
+    _assert_rows_match(result, spc_xbar_s(local, **options), 'sample')
+    # qcc (UWAVE-SD) on the 25 trial samples: s-bar 0.00924, X-bar UCL 74.01436
+    assert round(result['data'][0]['spc_s_cl'], 5) == 0.00924
+    assert round(result['data'][0]['spc_xbar_ucl'], 5) == 74.01436
+
+
+def test_xbar_s_single_reading_subgroups_and_custom_sql_value(client):
+    # each sample's 40-minute reading becomes a subgroup of its own: Postgres gives its STDDEV_SAMP as NULL
+    split = {'sqlExpression': "sample + CASE WHEN EXTRACT(MINUTE FROM measured_at) = 40 THEN 0.5 ELSE 0 END",
+             'label': 'subgroup', 'expressionType': 'SQL'}
+    microns = [{'expressionType': 'SQL', 'sqlExpression': f'{aggregate}(diameter * 1000)', 'label': label}
+               for aggregate, label in (('COUNT', '__spc_n'), ('AVG', '__spc_mean'), ('STDDEV_SAMP', '__spc_std'))]
+    options = {'stats': XBAR_S_STATS, 'x': 'subgroup'}
+    result = aggregated(client, 'pistonrings', split, microns, operation='spc_xbar_s', options=options)
+    assert result['rowcount'] == 80
+    singles = [row for row in result['data'] if row['spc_n'] == 1]
+    assert len(singles) == 40
+    assert all(row['spc_s'] is None and row['spc_s_ucl'] is None and row['spc_xbar_ucl'] is not None
+               for row in singles)
+    fours = [row for row in result['data'] if row['spc_n'] == 4]
+    assert len(fours) == 40 and all(row['spc_s'] is not None for row in fours)
+    assert 73_990 < result['data'][0]['spc_xbar_cl'] < 74_010  # in microns
 
 
 def test_p_from_sql_aggregates_matches_local(client):

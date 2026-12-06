@@ -1,11 +1,6 @@
-import {
-  AdhocMetric,
-  buildQueryContext,
-  isPhysicalColumn,
-  QueryFormColumn,
-} from '@superset-ui/core';
+import { AdhocMetric, buildQueryContext, QueryFormColumn } from '@superset-ui/core';
 import { checkedRules, flagColumns, parseNumber, sharedOperationOptions, uniqueColumns } from '../shared/options';
-import { subgroupColumn } from '../shared/subgroup';
+import { aggregateMetrics, subgroupColumn } from '../shared/subgroup';
 import {
   SigmaMethod,
   SPC_XBAR_R_OPERATION,
@@ -20,20 +15,7 @@ const AGGREGATES = { n: 'COUNT', mean: 'AVG', min: 'MIN', max: 'MAX' } as const;
 
 /** COUNT, AVG, MIN and MAX of the measured column, per subgroup (SQL metrics for a custom SQL column). */
 export function statsMetrics(valueColumn: QueryFormColumn): AdhocMetric[] {
-  return (Object.keys(STATS) as (keyof typeof STATS)[]).map(stat =>
-    isPhysicalColumn(valueColumn)
-      ? {
-          expressionType: 'SIMPLE',
-          column: { column_name: valueColumn },
-          aggregate: AGGREGATES[stat],
-          label: STATS[stat],
-        }
-      : {
-          expressionType: 'SQL',
-          sqlExpression: `${AGGREGATES[stat]}(${valueColumn.sqlExpression})`,
-          label: STATS[stat],
-        },
-  ) as AdhocMetric[];
+  return aggregateMetrics(valueColumn, STATS, AGGREGATES);
 }
 
 export function operationOptions(formData: SpcXbarRFormData, subgroup: QueryFormColumn): SpcXbarROperationOptions {

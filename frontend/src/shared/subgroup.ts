@@ -1,6 +1,6 @@
 import { t } from '@apache-superset/core/translation';
 import { ControlPanelSectionConfig, ControlSetItem, sharedControls } from '@superset-ui/chart-controls';
-import { AdhocColumn, isPhysicalColumn, QueryFormColumn } from '@superset-ui/core';
+import { AdhocColumn, AdhocMetric, isPhysicalColumn, QueryFormColumn } from '@superset-ui/core';
 
 /**
  * The subgroup column as the query must select it: the x-axis column with the chosen time grain applied (the same
@@ -67,3 +67,29 @@ export const SUBGROUP_WORDS = {
   plural: t('subgroups'),
   flagNote: t('It should not vary within a subgroup, or the subgroup is split in two.'),
 };
+
+/**
+ * One metric per entry of `aggregates` (stat -> aggregate function) over the measured column, labelled by `labels`.
+ * A dataset column is a SIMPLE metric, so Superset quotes it and uses the database's own function; a custom SQL column
+ * is a SQL metric wrapping its expression.
+ */
+export function aggregateMetrics<K extends string>(
+  valueColumn: QueryFormColumn,
+  labels: Record<K, string>,
+  aggregates: Record<K, string>,
+): AdhocMetric[] {
+  return (Object.keys(labels) as K[]).map(stat =>
+    isPhysicalColumn(valueColumn)
+      ? {
+          expressionType: 'SIMPLE',
+          column: { column_name: valueColumn },
+          aggregate: aggregates[stat],
+          label: labels[stat],
+        }
+      : {
+          expressionType: 'SQL',
+          sqlExpression: `${aggregates[stat]}(${valueColumn.sqlExpression})`,
+          label: labels[stat],
+        },
+  ) as AdhocMetric[];
+}
