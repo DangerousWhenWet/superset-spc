@@ -6,13 +6,17 @@ Runs Superset's lightweight Docker setup (`docker-compose-light.yml`) with super
 ```bash
 dev/compose.sh up -d superset-light       # first run clones apache/superset (pinned in compose.sh) and builds the image
 python3 dev/load_datasets.py              # load dev/datasets into Postgres and register them in Superset
+python3 dev/patch_superset.py             # register the chart plugin in the Superset checkout (once per clone)
+dev/compose.sh up -d superset-node-light  # frontend dev server (webpack, ~2 min to first compile)
 ```
 
-The Superset API is then at http://localhost:8088 (login `admin` / `admin`). Other commands:
+The Superset UI is then at http://localhost:9001 and the API at http://localhost:8088 (login `admin` / `admin`).
+Other commands:
 
 ```bash
 dev/compose.sh logs -f superset-light     # app logs
 dev/compose.sh restart superset-light     # pick up Python changes in spc-core or backend/
+dev/check_frontend.sh                     # lint, type-check and test the chart plugin in the frontend container
 dev/compose.sh down                       # stop (add -v to also delete the database volumes)
 ```
 
@@ -26,6 +30,12 @@ dev/compose.sh down                       # stop (add -v to also delete the data
   `EXTRA_PANDAS_POSTPROCESSING_OPS`. It logs an error if `superset_spc` cannot be imported, because Superset otherwise
   falls back to its default config silently.
 - Port 8088 is published for direct API access; Superset's example datasets are not loaded.
+- `../frontend` (the chart plugin) is mounted read-only into the frontend container as the workspace package
+  `superset-frontend/plugins/plugin-chart-spc`. Superset only loads plugins listed in its `package.json`,
+  instantiated in `MainPreset.ts` and present in its lockfile (the container installs with `npm ci`), so
+  `patch_superset.py` makes those three edits to the checkout; webpack then serves the plugin's source live.
+  To undo them: `git -C superset checkout -- superset-frontend/package.json superset-frontend/package-lock.json
+  superset-frontend/src/visualizations/presets/MainPreset.ts`.
 
 ## End-to-end tests
 

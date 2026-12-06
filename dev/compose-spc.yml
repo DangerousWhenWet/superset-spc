@@ -20,6 +20,11 @@ services:
     environment:
       PYTHONPATH: *spc-pythonpath
 
+  superset-node-light:
+    volumes:
+      # the chart plugin, as a workspace package of Superset's frontend (registered by dev/patch_superset.py)
+      - ../frontend:/app/superset-frontend/plugins/plugin-chart-spc:ro
+
   superset-init-light:
     volumes: *spc-volumes
     environment:
