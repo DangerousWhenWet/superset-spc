@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from superset_api import SupersetClient, SupersetError, is_reachable
-from superset_spc import spc_xmr
+from superset_spc import spc_p, spc_xbar_r, spc_xmr
 
 pytestmark = pytest.mark.skipif(not is_reachable(), reason='no dev Superset reachable at SUPERSET_URL')
 VISCOSITY_CSV = pl.Path(__file__).parent / 'datasets' / 'viscosity.csv'
@@ -112,3 +112,87 @@ def test_unregistered_operation_is_rejected(client, dataset_id):
     with pytest.raises(SupersetError) as excinfo:
         chart_data(client, dataset_id, operation='spc_no_such_chart', value='viscosity')
     assert excinfo.value.status == 400
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Subgroup charts: SQL aggregates one row per subgroup, as the chart plugin requests it
+# ---------------------------------------------------------------------------------------------------------------------
+
+DATASETS = pl.Path(__file__).parent / 'datasets'
+XBAR_R_STATS = {'n': '__spc_n', 'mean': '__spc_mean', 'min': '__spc_min', 'max': '__spc_max'}
+
+
+def _metric(column, aggregate, label):
+    return {'expressionType': 'SIMPLE', 'column': {'column_name': column}, 'aggregate': aggregate, 'label': label}
+
+
+def _dataset(client, table):
+    dataset = client.find('dataset', table_name=table)
+    if dataset is None:
+        pytest.skip(f'{table} dataset not registered; run dev/load_datasets.py')
+    return dataset['id']
+
+
+def aggregated(client, table, subgroup, metrics, *, operation, options):
+    '''One row per subgroup, newest first, post-processed by `operation`.'''
+    payload = {
+        'datasource': {'id': _dataset(client, table), 'type': 'table'},
+        'force': True,
+        'queries': [{
+            'columns': [subgroup],
+            'metrics': metrics,
+            'orderby': [[subgroup, False]],
+            'row_limit': 1000,
+            'post_processing': [{'operation': operation, 'options': options}],
+        }],
+        'result_format': 'json',
+        'result_type': 'full',
+    }
+    return client.request('POST', '/api/v1/chart/data', payload)['result'][0]
+
+
+RING_METRICS = [_metric('diameter', 'COUNT', '__spc_n'), _metric('diameter', 'AVG', '__spc_mean'),
+                _metric('diameter', 'MIN', '__spc_min'), _metric('diameter', 'MAX', '__spc_max')]
+
+
+def _local_ring_stats(by):
+    rings = pd.read_csv(DATASETS / 'pistonrings.csv', parse_dates=['measured_at'])
+    return rings.groupby(by)['diameter'].agg(__spc_n='count', __spc_mean='mean', __spc_min='min',
+                                             __spc_max='max').reset_index()
+
+
+def test_xbar_r_from_sql_aggregates_matches_local(client):
+    options = {'stats': XBAR_R_STATS, 'x': 'sample', 'baseline': {'mode': 'first_n', 'n': 25}}
+    result = aggregated(client, 'pistonrings', 'sample', RING_METRICS, operation='spc_xbar_r', options=options)
+    expected = spc_xbar_r(_local_ring_stats('sample'), **options)
+    assert result['colnames'] == list(expected.columns)
+    for row, (_, want) in zip(result['data'], expected.iterrows()):
+        mismatches = {k: (row[k], want[k]) for k in expected.columns if not _same(row[k], _plain(want[k]))}
+        assert not mismatches, f'sample {want["sample"]}: {mismatches}'
+    # Montgomery / qcc: the 25 trial samples give a grand mean of 74.00118
+    assert round(result['data'][0]['spc_xbar_cl'], 5) == 74.00118
+
+
+def test_xbar_r_with_time_grain_subgroups(client):
+    hour = {'timeGrain': 'PT1H', 'columnType': 'BASE_AXIS', 'sqlExpression': 'measured_at', 'label': 'measured_at',
+            'expressionType': 'SQL'}
+    options = {'stats': XBAR_R_STATS, 'x': 'measured_at'}
+    result = aggregated(client, 'pistonrings', hour, RING_METRICS, operation='spc_xbar_r', options=options)
+    by_sample = aggregated(client, 'pistonrings', 'sample', RING_METRICS, operation='spc_xbar_r',
+                           options={**options, 'x': 'sample'})
+    assert result['rowcount'] == 40  # one subgroup per hour
+    assert [r['spc_xbar'] for r in result['data']] == pytest.approx([r['spc_xbar'] for r in by_sample['data']])
+    assert result['data'][0]['spc_xbar_ucl'] == pytest.approx(by_sample['data'][0]['spc_xbar_ucl'])
+
+
+def test_p_from_sql_aggregates_matches_local(client):
+    metrics = [_metric('defective', 'SUM', 'bad'), _metric('size', 'SUM', 'cans')]
+    options = {'nonconforming': 'bad', 'inspected': 'cans', 'x': 'sample', 'baseline': {'mode': 'first_n', 'n': 30}}
+    result = aggregated(client, 'orangejuice', 'sample', metrics, operation='spc_p', options=options)
+    juice = pd.read_csv(DATASETS / 'orangejuice.csv').rename(columns={'defective': 'bad', 'size': 'cans'})
+    expected = spc_p(juice[['sample', 'bad', 'cans']], **options)
+    for row, (_, want) in zip(result['data'], expected.iterrows()):
+        mismatches = {k: (row[k], want[k]) for k in expected.columns if not _same(row[k], _plain(want[k]))}
+        assert not mismatches, f'sample {want["sample"]}: {mismatches}'
+    # Montgomery / qcc: the 30 trial samples give p-bar = 0.2313
+    assert round(result['data'][0]['spc_p_cl'], 4) == 0.2313

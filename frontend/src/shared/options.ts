@@ -1,0 +1,87 @@
+import { getColumnLabel, QueryFormColumn } from '@superset-ui/core';
+import { SharedFormData, SharedOperationOptions, SpcBaseline, SpcExclude, WecoRule } from '../types';
+
+const WECO_RULES: WecoRule[] = [1, 2, 3, 4];
+
+/** A finite number from a text control, or undefined when it is empty or not a number. */
+export function parseNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}
+
+function text(value: unknown): string | null {
+  const trimmed = value === null || value === undefined ? '' : String(value).trim();
+  return trimmed === '' ? null : trimmed;
+}
+
+/** WECO rules whose checkboxes `<prefix>_rule_<k>` are not unticked (absent counts as ticked), out of `available`. */
+export function checkedRules(
+  formData: Record<string, unknown>,
+  prefix: string,
+  available: WecoRule[] = WECO_RULES,
+): WecoRule[] {
+  return available.filter(rule => formData[`${prefix}_rule_${rule}`] !== false);
+}
+
+function baselineOption(formData: SharedFormData): SpcBaseline | undefined {
+  switch (formData.baseline_mode) {
+    case 'first_n': {
+      const n = parseNumber(formData.baseline_n);
+      return n === undefined ? undefined : { mode: 'first_n', n: Math.trunc(n) };
+    }
+    case 'x_range': {
+      const start = text(formData.baseline_start);
+      const end = text(formData.baseline_end);
+      return start === null && end === null ? undefined : { mode: 'x_range', start, end };
+    }
+    case 'column':
+      return formData.baseline_column
+        ? { mode: 'column', column: getColumnLabel(formData.baseline_column) }
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
+function excludeOption(formData: SharedFormData): SpcExclude | undefined {
+  if (formData.exclude_mode === 'column' && formData.exclude_column) {
+    return { column: getColumnLabel(formData.exclude_column) };
+  }
+  if (formData.exclude_mode === 'x') {
+    const values = (text(formData.exclude_x) ?? '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(value => value !== '');
+    return values.length > 0 ? { x: values } : undefined;
+  }
+  return undefined;
+}
+
+/** The options every operation shares (x, baseline, exclude), from the Limits controls; unset ones are omitted. */
+export function sharedOperationOptions(formData: SharedFormData, xColumn: QueryFormColumn): SharedOperationOptions {
+  const baseline = baselineOption(formData);
+  const exclude = excludeOption(formData);
+  return { x: getColumnLabel(xColumn), ...(baseline && { baseline }), ...(exclude && { exclude }) };
+}
+
+/** Flag columns the baseline or exclusion reads, which the query must also return. */
+export function flagColumns(formData: SharedFormData): QueryFormColumn[] {
+  return [
+    formData.baseline_mode === 'column' ? formData.baseline_column : null,
+    formData.exclude_mode === 'column' ? formData.exclude_column : null,
+  ].filter((column): column is QueryFormColumn => column !== undefined && column !== null);
+}
+
+/** Columns without duplicates (by label), keeping the first occurrence's position. */
+export function uniqueColumns(columns: (QueryFormColumn | null | undefined)[]): QueryFormColumn[] {
+  const seen = new Set<string>();
+  return columns
+    .filter((column): column is QueryFormColumn => column !== undefined && column !== null)
+    .filter(column => {
+      const label = getColumnLabel(column);
+      if (seen.has(label)) return false;
+      seen.add(label);
+      return true;
+    });
+}

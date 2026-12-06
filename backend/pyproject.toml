@@ -31,4 +31,4 @@ source-roots = ["src", "tests"]
 disable = ["line-too-long", "trailing-whitespace"]
 
 [tool.pylint.design]
-max-args = 10  # post-processing operations take their options as keyword-only arguments
+max-args = 12  # post-processing operations take their options as keyword-only arguments

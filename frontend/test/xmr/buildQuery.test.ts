@@ -1,6 +1,6 @@
 import { AdhocColumn } from '@superset-ui/core';
-import buildQuery from '../src/plugin/buildQuery';
-import { SpcXmrFormData } from '../src/types';
+import buildQuery from '../../src/xmr/buildQuery';
+import { SpcXmrFormData } from '../../src/types';
 
 const formData: SpcXmrFormData = {
   datasource: '1__table',

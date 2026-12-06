@@ -1,0 +1,41 @@
+import { AdhocMetric } from '@superset-ui/core';
+import buildQuery from '../../src/p/buildQuery';
+import { SpcPFormData } from '../../src/types';
+
+const bad: AdhocMetric = {
+  expressionType: 'SIMPLE',
+  column: { column_name: 'defective' },
+  aggregate: 'SUM',
+  label: 'SUM(defective)',
+};
+const base: SpcPFormData = {
+  datasource: '3__table',
+  viz_type: 'spc_p',
+  x_axis: 'sample',
+  nonconforming_metric: bad,
+  inspected_metric: 'count',
+};
+
+const query = (formData: Partial<SpcPFormData> = {}) => buildQuery({ ...base, ...formData }).queries[0];
+const operation = (formData: Partial<SpcPFormData> = {}) =>
+  query(formData).post_processing?.[0] as unknown as { operation: string; options: Record<string, unknown> };
+
+test('groups by the subgroup and queries the two count metrics', () => {
+  const { columns, metrics, orderby } = query();
+  expect(columns?.[0]).toMatchObject({ sqlExpression: 'sample' });
+  expect(metrics).toEqual([bad, 'count']);
+  expect(orderby?.[0][1]).toBe(false);
+});
+
+test('sends the spc_p operation with the metric labels', () => {
+  expect(operation()).toEqual({
+    operation: 'spc_p',
+    options: { nonconforming: 'SUM(defective)', inspected: 'count', x: 'sample', rules: [1, 2, 3, 4] },
+  });
+  expect(operation({ known_p: '0.2', p_rule_4: false }).options).toMatchObject({ p: 0.2, rules: [1, 2, 3] });
+  expect(operation({ known_p: 'abc' }).options).not.toHaveProperty('p');
+});
+
+test('sends no operation until both metrics are chosen', () => {
+  expect(query({ inspected_metric: undefined })).toMatchObject({ metrics: [bad], post_processing: [] });
+});

@@ -6,7 +6,7 @@ Runs Superset's lightweight Docker setup (`docker-compose-light.yml`) with super
 ```bash
 dev/compose.sh up -d superset-light       # first run clones apache/superset (pinned in compose.sh) and builds the image
 python3 dev/load_datasets.py              # load dev/datasets into Postgres and register them in Superset
-python3 dev/patch_superset.py             # register the chart plugin in the Superset checkout (once per clone)
+python3 dev/patch_superset.py             # register the chart plugins in the Superset checkout (once per clone)
 dev/compose.sh up -d superset-node-light  # frontend dev server (webpack, ~2 min to first compile)
 ```
 
@@ -36,6 +36,10 @@ dev/compose.sh down                       # stop (add -v to also delete the data
   `patch_superset.py` makes those three edits to the checkout; webpack then serves the plugin's source live.
   To undo them: `git -C superset checkout -- superset-frontend/package.json superset-frontend/package-lock.json
   superset-frontend/src/visualizations/presets/MainPreset.ts`.
+  Hot reloading cannot swap the plugin registry, though: after changing the plugin (or re-running
+  `patch_superset.py`), hard-reload open Superset tabs (Ctrl+Shift+R). A tab loaded before the change keeps the old
+  plugin code, and new chart types then fail with a data query error. The browser console shows "Ignored an update
+  to unaccepted module" when this happens.
 
 ## End-to-end tests
 
@@ -49,5 +53,9 @@ With the environment up and the datasets loaded:
 
 ## Query contract for the chart plugin
 
-Raw individual values must be requested **without** a `metrics` key (or with `"metrics": null`). An empty list
+The XmR chart requests raw individual values **without** a `metrics` key (or with `"metrics": null`). An empty list
 (`"metrics": []`) makes Superset `GROUP BY` every selected column, which silently merges identical readings.
+
+The X̄-R and p charts let the database aggregate instead: one row per subgroup, grouped by the subgroup column (with
+its time grain applied). X̄-R requests `COUNT`, `AVG`, `MIN` and `MAX` of the measured column (labelled `__spc_n`,
+`__spc_mean`, `__spc_min`, `__spc_max`); p requests the user's Nonconforming and Inspected metrics.

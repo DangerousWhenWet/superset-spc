@@ -1,10 +1,10 @@
 '''
-Register the SPC chart plugin in the local Superset checkout (idempotent).
+Register the SPC chart plugins in the local Superset checkout (idempotent).
 
 Superset's frontend only knows the chart plugins listed in its package.json and instantiated in MainPreset.ts, and the
 dev container installs from the lockfile with `npm ci`. This script makes the three matching edits to superset/:
     1. package.json: a `file:` dependency on plugins/plugin-chart-spc (where compose-spc.yml mounts ../frontend)
-    2. MainPreset.ts: import the plugin and register it under the `spc_xmr` viz type
+    2. MainPreset.ts: import the plugins and register them under the `spc_xmr`, `spc_xbar_r` and `spc_p` viz types
     3. package-lock.json: regenerated inside the node container, so `npm ci` accepts the new workspace package
 
 Run once after cloning Superset (dev/compose.sh clones it):  python3 dev/patch_superset.py
@@ -21,8 +21,12 @@ FRONTEND = DEV.parent / 'superset' / 'superset-frontend'
 PACKAGE = '@superset-ui/plugin-chart-spc'
 PACKAGE_DIR = 'file:./plugins/plugin-chart-spc'
 PRESET = FRONTEND / 'src' / 'visualizations' / 'presets' / 'MainPreset.ts'
-PRESET_IMPORT = f"import {{ SpcXmrChartPlugin }} from '{PACKAGE}';\n"
-PRESET_REGISTRATION = "        new SpcXmrChartPlugin().configure({ key: 'spc_xmr' }),\n"
+PLUGINS = {'spc_xmr': 'SpcXmrChartPlugin', 'spc_xbar_r': 'SpcXbarRChartPlugin', 'spc_p': 'SpcPChartPlugin'}
+PRESET_IMPORT = f"import {{ {', '.join(PLUGINS.values())} }} from '{PACKAGE}';\n"
+PRESET_REGISTRATION = ''.join(f"        new {plugin}().configure({{ key: '{key}' }}),\n" for key, plugin in PLUGINS.items())
+# what earlier versions of this script added, replaced on re-run
+OLD_PRESET_LINES = (f"import {{ SpcXmrChartPlugin }} from '{PACKAGE}';\n",
+                    "        new SpcXmrChartPlugin().configure({ key: 'spc_xmr' }),\n")
 
 
 def patch_package_json() -> bool:
@@ -38,10 +42,12 @@ def patch_package_json() -> bool:
 
 
 def patch_preset() -> bool:
-    '''Import and register the plugin in MainPreset.ts next to Superset's own plugins.'''
+    '''Import and register the plugins in MainPreset.ts next to Superset's own plugins.'''
     text = PRESET.read_text()
     if PRESET_IMPORT in text and PRESET_REGISTRATION in text:
         return False
+    for line in OLD_PRESET_LINES:
+        text = text.replace(line, '')
     for anchor, addition, after in (("import TimeTableChartPlugin from '../TimeTable';\n", PRESET_IMPORT, True),
                                     ('        ...experimentalPlugins,\n', PRESET_REGISTRATION, False)):
         if addition in text:
@@ -63,8 +69,8 @@ def regenerate_lockfile() -> None:
 if __name__ == '__main__':
     if not FRONTEND.is_dir():
         sys.exit(f'{FRONTEND} not found; run dev/compose.sh once to clone Superset')
-    changed = patch_package_json()
-    changed = patch_preset() or changed
-    if changed:
+    dependency_added = patch_package_json()
+    changed = patch_preset() or dependency_added
+    if dependency_added:
         regenerate_lockfile()
-    print('Superset checkout patched for the SPC chart plugin' if changed else 'Superset checkout already patched')
+    print('Superset checkout patched for the SPC chart plugins' if changed else 'Superset checkout already patched')
