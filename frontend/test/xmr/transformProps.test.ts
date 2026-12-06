@@ -1,7 +1,7 @@
 import { GenericDataType } from '@apache-superset/core/common';
 import { supersetTheme } from '@apache-superset/core/theme';
 import { ChartProps } from '@superset-ui/core';
-import transformProps from '../src/plugin/transformProps';
+import transformProps from '../../src/xmr/transformProps';
 
 const rows = [
   { batch: 1, spc_x: 34.05, spc_x_cl: 34.1, spc_x_ucl: 35.2, spc_x_lcl: 33.0, spc_baseline: true },

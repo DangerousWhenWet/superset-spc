@@ -24,7 +24,7 @@ export default class SpcXmrChartPlugin extends ChartPlugin<SpcXmrFormData> {
     super({
       buildQuery,
       controlPanel,
-      loadChart: () => import('../chart/SpcXmrChart'),
+      loadChart: () => import('../chart/SpcChart'),
       metadata,
       transformProps,
     });

@@ -1,20 +1,12 @@
 import { GenericDataType } from '@apache-superset/core/common';
-import {
-  ChartProps,
-  createSmartDateDetailedFormatter,
-  getColumnLabel,
-  QueryFormColumn,
-} from '@superset-ui/core';
-import { SpcXmrChartProps, SpcXmrRow } from '../types';
-import { parseNumber } from './buildQuery';
-import buildXmrOption, { XmrPalette } from './xmrOption';
+import { ChartProps, createSmartDateDetailedFormatter, getColumnLabel, QueryFormColumn } from '@superset-ui/core';
+import { SpcChartProps, SpcRow } from '../types';
+import buildControlChartOption, { ChartPalette, ChartSpec } from './controlChartOption';
+import { parseNumber } from './options';
 
-/** Display settings as transformProps receives them (camelCased; absent on charts saved before a control existed). */
-interface XmrDisplayFormData {
-  xColumn?: QueryFormColumn;
-  valueColumn?: QueryFormColumn;
+/** Display controls as transformProps receives them (camelCased; absent on charts saved before a control existed). */
+interface DisplayFormData {
   rowLimit?: number | string;
-  showMr?: boolean;
   xPanelShare?: number;
   shadeBaseline?: boolean;
   showZones?: boolean;
@@ -23,7 +15,7 @@ interface XmrDisplayFormData {
 }
 
 /** Chart colors from the Superset (Ant Design) theme tokens. */
-export function paletteFromTheme(theme: ChartProps['theme']): XmrPalette {
+export function paletteFromTheme(theme: ChartProps['theme']): ChartPalette {
   return {
     text: theme.colorText,
     textSecondary: theme.colorTextSecondary,
@@ -43,7 +35,7 @@ export function paletteFromTheme(theme: ChartProps['theme']): XmrPalette {
 const formatTime = createSmartDateDetailedFormatter();
 
 /** Category labels for the x values; timestamps (epoch milliseconds in the response) as smart dates. */
-function xLabels(rows: SpcXmrRow[], xLabel: string, temporal: boolean): string[] {
+function xLabels(rows: SpcRow[], xLabel: string, temporal: boolean): string[] {
   return rows.map(row => {
     const value = row[xLabel];
     if (value === null || value === undefined) return '';
@@ -51,13 +43,21 @@ function xLabels(rows: SpcXmrRow[], xLabel: string, temporal: boolean): string[]
   });
 }
 
-export default function transformProps(chartProps: ChartProps): SpcXmrChartProps {
+/**
+ * Chart props for any SPC chart: rows from the operation's result, x labels, display settings from the controls, and
+ * colors from the theme. `showLower` is the chart's own lower-panel toggle (absent counts as shown).
+ */
+export function controlChartProps(
+  chartProps: ChartProps,
+  spec: ChartSpec,
+  xColumn: QueryFormColumn | undefined,
+  showLower: boolean | undefined,
+): SpcChartProps {
   const { width, height, formData, queriesData, theme } = chartProps;
-  const display = formData as XmrDisplayFormData;
+  const display = formData as DisplayFormData;
   const query = queriesData[0] ?? {};
-  const rows = (query.data ?? []) as SpcXmrRow[];
-  const xLabel = display.xColumn ? getColumnLabel(display.xColumn) : '';
-  const valueLabel = display.valueColumn ? getColumnLabel(display.valueColumn) : '';
+  const rows = (query.data ?? []) as SpcRow[];
+  const xLabel = xColumn ? getColumnLabel(xColumn) : '';
   const colnames: string[] = query.colnames ?? [];
   const coltypes: GenericDataType[] = query.coltypes ?? [];
   const temporal = coltypes[colnames.indexOf(xLabel)] === GenericDataType.Temporal;
@@ -66,16 +66,16 @@ export default function transformProps(chartProps: ChartProps): SpcXmrChartProps
   return {
     width,
     height,
-    echartOptions: buildXmrOption({
+    echartOptions: buildControlChartOption({
+      spec,
       rows,
       xLabels: xLabels(rows, xLabel, temporal),
-      valueLabel,
       xAxisTitle: xLabel,
       width,
       height,
       display: {
-        showMr: display.showMr !== false,
-        xPanelShare: display.xPanelShare ?? 60,
+        showLower: showLower !== false,
+        upperShare: display.xPanelShare ?? 60,
         shadeBaseline: display.shadeBaseline !== false,
         showZones: display.showZones === true,
         lsl: parseNumber(display.lsl),

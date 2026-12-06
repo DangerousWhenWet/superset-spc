@@ -1,0 +1,43 @@
+import { t } from '@apache-superset/core/translation';
+import { ControlPanelConfig, sharedControls } from '@superset-ui/chart-controls';
+import { displaySection, limitsSection, signalsSection } from '../shared/controls';
+import { SUBGROUP_CONTROL_OVERRIDES, SUBGROUP_WORDS, subgroupQuerySection } from '../shared/subgroup';
+
+const config: ControlPanelConfig = {
+  controlPanelSections: [
+    subgroupQuerySection([
+      [
+        {
+          name: 'nonconforming_metric',
+          config: {
+            ...sharedControls.metric,
+            label: t('Nonconforming'),
+            description: t(
+              'Number of nonconforming (defective) items in each subgroup, e.g. SUM(defective) or COUNT(*) with a ' +
+                'filter on the failures.',
+            ),
+          },
+        },
+      ],
+      [
+        {
+          name: 'inspected_metric',
+          config: {
+            ...sharedControls.metric,
+            label: t('Inspected'),
+            description: t(
+              'Number of items inspected in each subgroup, e.g. SUM(sample_size) or COUNT(*). Subgroups with ' +
+                'nothing inspected are left out.',
+            ),
+          },
+        },
+      ],
+    ]),
+    limitsSection(SUBGROUP_WORDS, 'p'),
+    signalsSection({ prefix: 'p', name: 'p' }),
+    displaySection(),
+  ],
+  controlOverrides: SUBGROUP_CONTROL_OVERRIDES,
+};
+
+export default config;

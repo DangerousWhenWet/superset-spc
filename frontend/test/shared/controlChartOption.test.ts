@@ -1,8 +1,13 @@
 import type { LineSeriesOption } from 'echarts/charts';
-import buildXmrOption, { COMPACT_WIDTH, XmrOptionInput, XmrPalette } from '../src/plugin/xmrOption';
-import { SpcXmrRow } from '../src/types';
+import buildControlChartOption, {
+  ChartOptionInput,
+  ChartPalette,
+  ChartSpec,
+  COMPACT_WIDTH,
+} from '../../src/shared/controlChartOption';
+import { SpcRow } from '../../src/types';
 
-const palette: XmrPalette = {
+const palette: ChartPalette = {
   text: 'TEXT',
   textSecondary: 'TEXT2',
   background: 'BG',
@@ -15,7 +20,7 @@ const palette: XmrPalette = {
   fontFamily: 'sans',
 };
 
-function row(x: number, extra: Partial<SpcXmrRow> = {}): SpcXmrRow {
+function row(x: number, extra: Partial<SpcRow> = {}): SpcRow {
   return {
     batch: x, spc_x: 10 + x, spc_x_cl: 12, spc_x_ucl: 15, spc_x_lcl: 9,
     spc_x_rule_1: false, spc_x_rule_2: false, spc_x_rule_3: false, spc_x_rule_4: false,
@@ -33,16 +38,23 @@ const rows = [
   row(5, { spc_baseline: false, spc_x_rule_3: true, spc_any_signal: true }),
 ];
 
-function input(display: Partial<XmrOptionInput['display']> = {}, size: Partial<Pick<XmrOptionInput, 'width' | 'height'>> = {}): XmrOptionInput {
+const XMR: ChartSpec = {
+  upper: { column: 'spc_x', name: 'viscosity', markExcluded: true },
+  lower: { column: 'spc_mr', name: 'Moving range', pairedBaseline: true },
+};
+
+type Size = Partial<Pick<ChartOptionInput, 'width' | 'height'>>;
+
+function input(display: Partial<ChartOptionInput['display']> = {}, size: Size = {}, spec = XMR): ChartOptionInput {
   return {
+    spec,
     rows,
     xLabels: rows.map(r => String(r.batch)),
-    valueLabel: 'viscosity',
     xAxisTitle: 'batch',
     width: 800,
     height: 600,
     palette,
-    display: { showMr: true, xPanelShare: 60, shadeBaseline: true, showZones: false, ...display },
+    display: { showLower: true, upperShare: 60, shadeBaseline: true, showZones: false, ...display },
     ...size,
   };
 }
@@ -56,8 +68,8 @@ type Option = {
   axisPointer: { link: unknown[] };
 };
 
-const build = (display?: Partial<XmrOptionInput['display']>, size?: Partial<Pick<XmrOptionInput, 'width' | 'height'>>) =>
-  buildXmrOption(input(display, size)) as unknown as Option;
+const build = (display?: Partial<ChartOptionInput['display']>, size?: Size, spec?: ChartSpec) =>
+  buildControlChartOption(input(display, size, spec)) as unknown as Option;
 const byName = (option: Option, name: string, axis = 0) =>
   option.series.find(s => s.name === name && s.xAxisIndex === axis)!;
 
@@ -73,7 +85,7 @@ test('X and mR panels share x positions, tooltips and zoom', () => {
 });
 
 test('hiding the mR panel leaves one full-height panel', () => {
-  const option = build({ showMr: false });
+  const option = build({ showLower: false });
   expect(option.grid).toHaveLength(1);
   expect(option.series.every(s => s.xAxisIndex === 0)).toBe(true);
   expect(option.series.map(s => s.name)).not.toContain('Moving range');
@@ -131,7 +143,6 @@ test('tooltip names the value, limits and signals in words', () => {
   expect(build().tooltip.formatter([{ dataIndex: 1 }])).toContain('Excluded from the limit calculation');
 });
 
-
 test('the right margin fits the longest end label', () => {
   const short = build().grid[0].right;
   const long = build({ lsl: 1234567.25 }).grid[0].right; // "LSL 1234567.25" is longer than "UCL 3.27"
@@ -148,4 +159,49 @@ test('narrow charts drop labels, titles and the zoom slider, and keep slim margi
   expect(option.dataZoom).toHaveLength(1);
   // limits stay available in the tooltip
   expect(option.tooltip.formatter([{ dataIndex: 3 }])).toContain('UCL 15');
+});
+
+// subgroup charts: per-subgroup sizes and limits, a range panel without paired baseline, proportions as percentages
+const subgroupRows: SpcRow[] = [
+  { lot: 1, spc_p: 0.24, spc_p_cl: 0.2, spc_p_ucl: 0.37, spc_p_lcl: 0.03, spc_n: 50, spc_p_rule_1: false, spc_baseline: true },
+  { lot: 2, spc_p: 0.45, spc_p_cl: 0.2, spc_p_ucl: 0.4, spc_p_lcl: 0, spc_n: 40, spc_p_rule_1: true, spc_baseline: true },
+];
+const P: ChartSpec = { upper: { column: 'spc_p', name: 'Proportion nonconforming', percent: true }, showSize: true };
+type AxisLabels = { yAxis: { axisLabel: { formatter?: (value: number) => string } }[] };
+const buildP = () =>
+  buildControlChartOption({ ...input({}, {}, P), rows: subgroupRows, xLabels: ['1', '2'] }) as unknown as Option &
+    AxisLabels;
+
+test('a chart without a lower panel draws one panel even when the lower panel is "shown"', () => {
+  const option = buildP();
+  expect(option.grid).toHaveLength(1);
+  expect(option.series.every(s => s.xAxisIndex === 0)).toBe(true);
+});
+
+test('proportions show as percentages, and the tooltip gives the subgroup size', () => {
+  const option = buildP();
+  const html = option.tooltip.formatter([{ dataIndex: 1 }]);
+  expect(html).toContain('Proportion nonconforming: <b>45%</b>');
+  expect(html).toContain('UCL 40%');
+  expect(html).toContain('n = 40');
+  expect(html).toContain('Rule 1: beyond the control limits');
+  expect(option.yAxis[0].axisLabel.formatter?.(0.125)).toBe('12.5%');
+  expect(byName(option, 'UCL').data).toEqual([0.37, 0.4]); // limits step with the subgroup size
+});
+
+test('a range panel shades each subgroup with its own baseline flag and marks excluded subgroups', () => {
+  const R: ChartSpec = {
+    upper: { column: 'spc_x', name: 'Average', markExcluded: true },
+    lower: { column: 'spc_mr', name: 'Range', markExcluded: true },
+  };
+  const option = build({}, {}, R);
+  expect((byName(option, 'baseline', 1) as unknown as { data: unknown[] }).data).toEqual([1, null, 1, null, null]);
+  const points = byName(option, 'Range', 1).data as { itemStyle: { color: string } }[];
+  expect(points[1].itemStyle.color).toBe('BG');
+});
+
+test('rule 1 on the lower panel is named after the panel', () => {
+  const flagged = rows.map((r, index) => (index === 2 ? { ...r, spc_mr_rule_1: true } : r));
+  const option = buildControlChartOption({ ...input(), rows: flagged }) as unknown as Option;
+  expect(option.tooltip.formatter([{ dataIndex: 2 }])).toContain('Moving range above its upper limit');
 });

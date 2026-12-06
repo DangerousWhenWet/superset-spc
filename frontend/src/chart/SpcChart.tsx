@@ -9,7 +9,7 @@ import {
   TooltipComponent,
 } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
-import { SpcXmrChartProps } from '../types';
+import { SpcChartProps } from '../types';
 
 registerEchartsComponents([
   BarChart,
@@ -21,8 +21,8 @@ registerEchartsComponents([
   CanvasRenderer,
 ]);
 
-/** Thin ECharts host: all of the chart's content comes from transformProps (see plugin/xmrOption.ts). */
-export default function SpcXmrChart({ width, height, echartOptions }: SpcXmrChartProps) {
+/** Thin ECharts host shared by the SPC charts: all of the content comes from transformProps (see shared/controlChartOption.ts). */
+export default function SpcChart({ width, height, echartOptions }: SpcChartProps) {
   const divRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<EChartsType | null>(null);
 
@@ -44,5 +44,5 @@ export default function SpcXmrChart({ width, height, echartOptions }: SpcXmrChar
     chartRef.current?.setOption(echartOptions, { notMerge: true });
   }, [echartOptions]);
 
-  return <div ref={divRef} style={{ width, height }} data-test="spc-xmr-chart" />;
+  return <div ref={divRef} style={{ width, height }} data-test="spc-chart" />;
 }

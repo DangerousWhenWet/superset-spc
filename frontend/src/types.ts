@@ -3,25 +3,29 @@ import {
   PostProcessingRule,
   QueryFormColumn,
   QueryFormData,
+  QueryFormMetric,
 } from '@superset-ui/core';
 
-/** Visualization type key the plugin is registered under (stored as `viz_type` on saved charts). */
+/** Visualization type keys the plugins are registered under (stored as `viz_type` on saved charts). */
 export const SPC_XMR_VIZ_TYPE = 'spc_xmr';
+export const SPC_XBAR_R_VIZ_TYPE = 'spc_xbar_r';
+export const SPC_P_VIZ_TYPE = 'spc_p';
 
-/** Name of the backend post-processing operation (superset-spc, registered via EXTRA_PANDAS_POSTPROCESSING_OPS). */
+/** Names of the backend post-processing operations (superset-spc, registered via EXTRA_PANDAS_POSTPROCESSING_OPS). */
 export const SPC_XMR_OPERATION = 'spc_xmr';
+export const SPC_XBAR_R_OPERATION = 'spc_xbar_r';
+export const SPC_P_OPERATION = 'spc_p';
 
 export type BaselineMode = 'all' | 'first_n' | 'x_range' | 'column';
 export type ExcludeMode = 'none' | 'column' | 'x';
+export type SigmaMethod = 'mvlue' | 'uwave';
 export type WecoRule = 1 | 2 | 3 | 4;
 
 /** Text controls may hold a number or the text typed so far. */
-type NumberText = number | string | null;
+export type NumberText = number | string | null;
 
-/** Form data as buildQuery receives it (snake_case control names); every control is optional on older charts. */
-export type SpcXmrFormData = QueryFormData & {
-  x_column?: QueryFormColumn;
-  value_column?: QueryFormColumn;
+/** Controls every SPC chart has (snake_case, as buildQuery receives them); all optional on older charts. */
+export type SharedFormData = QueryFormData & {
   row_limit?: number;
   // Limits (sent to the backend)
   baseline_mode?: BaselineMode;
@@ -32,16 +36,7 @@ export type SpcXmrFormData = QueryFormData & {
   exclude_mode?: ExcludeMode;
   exclude_column?: QueryFormColumn | null;
   exclude_x?: string | null;
-  known_center?: NumberText;
-  known_sigma?: NumberText;
-  // Rules (sent to the backend)
-  x_rule_1?: boolean;
-  x_rule_2?: boolean;
-  x_rule_3?: boolean;
-  x_rule_4?: boolean;
-  mr_rule_1?: boolean;
   // Display (render only)
-  show_mr?: boolean;
   x_panel_share?: number;
   shade_baseline?: boolean;
   show_zones?: boolean;
@@ -49,48 +44,108 @@ export type SpcXmrFormData = QueryFormData & {
   usl?: NumberText;
 };
 
-export type SpcXmrBaseline =
+export type SpcXmrFormData = SharedFormData & {
+  x_column?: QueryFormColumn;
+  value_column?: QueryFormColumn;
+  known_center?: NumberText;
+  known_sigma?: NumberText;
+  x_rule_1?: boolean;
+  x_rule_2?: boolean;
+  x_rule_3?: boolean;
+  x_rule_4?: boolean;
+  mr_rule_1?: boolean;
+  show_mr?: boolean;
+};
+
+export type SpcXbarRFormData = SharedFormData & {
+  x_axis?: QueryFormColumn;
+  time_grain_sqla?: string;
+  value_column?: QueryFormColumn;
+  known_center?: NumberText;
+  known_sigma?: NumberText;
+  sigma_method?: SigmaMethod;
+  xbar_rule_1?: boolean;
+  xbar_rule_2?: boolean;
+  xbar_rule_3?: boolean;
+  xbar_rule_4?: boolean;
+  r_rule_1?: boolean;
+  show_r?: boolean;
+};
+
+export type SpcPFormData = SharedFormData & {
+  x_axis?: QueryFormColumn;
+  time_grain_sqla?: string;
+  nonconforming_metric?: QueryFormMetric;
+  inspected_metric?: QueryFormMetric;
+  known_p?: NumberText;
+  p_rule_1?: boolean;
+  p_rule_2?: boolean;
+  p_rule_3?: boolean;
+  p_rule_4?: boolean;
+};
+
+export type SpcBaseline =
   | { mode: 'all' }
   | { mode: 'first_n'; n: number }
   | { mode: 'x_range'; start: string | null; end: string | null }
   | { mode: 'column'; column: string };
 
-export type SpcXmrExclude = { column: string } | { x: string[] };
+export type SpcExclude = { column: string } | { x: string[] };
 
-/** Options accepted by the backend `spc_xmr` operation (see superset_spc.operations.spc_xmr). */
-export interface SpcXmrOperationOptions {
-  value: string;
+/** Options every backend operation accepts (see superset_spc.common.validate_shared). */
+export interface SharedOperationOptions {
   x?: string;
-  baseline?: SpcXmrBaseline;
-  exclude?: SpcXmrExclude;
+  baseline?: SpcBaseline;
+  exclude?: SpcExclude;
+}
+
+/** Options of the backend `spc_xmr` operation (see superset_spc.operations.spc_xmr). */
+export interface SpcXmrOperationOptions extends SharedOperationOptions {
+  value: string;
   center?: number;
   sigma?: number;
   x_rules?: WecoRule[];
   mr_rules?: WecoRule[];
 }
 
-/**
- * The `spc_xmr` post-processing rule. Superset's PostProcessingRule union only lists its built-in operations, and
- * operations registered through EXTRA_PANDAS_POSTPROCESSING_OPS have no frontend counterpart, so the rule is widened
- * to PostProcessingRule in one place: toPostProcessingRule.
- */
-export interface SpcXmrPostProcessingRule {
-  operation: typeof SPC_XMR_OPERATION;
-  options: SpcXmrOperationOptions;
+/** Options of the backend `spc_xbar_r` operation (see superset_spc.operations.spc_xbar_r). */
+export interface SpcXbarROperationOptions extends SharedOperationOptions {
+  stats: { n: string; mean: string; min: string; max: string };
+  center?: number;
+  sigma?: number;
+  sigma_method?: SigmaMethod;
+  xbar_rules?: WecoRule[];
+  r_rules?: WecoRule[];
 }
 
-export function toPostProcessingRule(
-  rule: SpcXmrPostProcessingRule,
-): PostProcessingRule {
+/** Options of the backend `spc_p` operation (see superset_spc.operations.spc_p). */
+export interface SpcPOperationOptions extends SharedOperationOptions {
+  nonconforming: string;
+  inspected: string;
+  p?: number;
+  rules?: WecoRule[];
+}
+
+/**
+ * A post-processing rule for one of the SPC operations. Superset's PostProcessingRule union only lists its built-in
+ * operations, and operations registered through EXTRA_PANDAS_POSTPROCESSING_OPS have no frontend counterpart, so the
+ * rule is widened to PostProcessingRule in one place: toPostProcessingRule.
+ */
+export type SpcPostProcessingRule =
+  | { operation: typeof SPC_XMR_OPERATION; options: SpcXmrOperationOptions }
+  | { operation: typeof SPC_XBAR_R_OPERATION; options: SpcXbarROperationOptions }
+  | { operation: typeof SPC_P_OPERATION; options: SpcPOperationOptions };
+
+export function toPostProcessingRule(rule: SpcPostProcessingRule): PostProcessingRule {
   return rule as unknown as PostProcessingRule;
 }
 
-/** One row of the `spc_xmr` result: the x column (under its own label) plus the spc_* columns. */
-export interface SpcXmrRow {
+/** One row of an SPC operation's result: the x column (under its own label) plus the spc_* columns. */
+export interface SpcRow {
   [column: string]: string | number | boolean | null;
 }
 
-export interface SpcXmrChartProps {
+export interface SpcChartProps {
   width: number;
   height: number;
   echartOptions: EChartsCoreOption;
