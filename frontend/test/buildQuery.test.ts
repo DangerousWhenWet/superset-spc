@@ -27,7 +27,10 @@ test('takes the latest points: newest first, limited to row_limit', () => {
 test('sends the spc_xmr post-processing operation with column labels', () => {
   const [query] = buildQuery(formData).queries;
   expect(query.post_processing).toEqual([
-    { operation: 'spc_xmr', options: { value: 'viscosity', x: 'batch' } },
+    {
+      operation: 'spc_xmr',
+      options: { value: 'viscosity', x: 'batch', x_rules: [1, 2, 3, 4], mr_rules: [1] },
+    },
   ]);
 });
 
@@ -40,7 +43,10 @@ test('uses the labels of SQL expression columns', () => {
   const [query] = buildQuery({ ...formData, value_column: value }).queries;
   expect(query.columns).toEqual(['batch', value]);
   expect(query.post_processing).toEqual([
-    { operation: 'spc_xmr', options: { value: 'scaled', x: 'batch' } },
+    {
+      operation: 'spc_xmr',
+      options: { value: 'scaled', x: 'batch', x_rules: [1, 2, 3, 4], mr_rules: [1] },
+    },
   ]);
 });
 
@@ -48,4 +54,63 @@ test('sends no operation until both columns are chosen', () => {
   const [query] = buildQuery({ ...formData, value_column: undefined }).queries;
   expect(query.columns).toEqual(['batch']);
   expect(query.post_processing).toEqual([]);
+});
+
+function options(extra: Partial<SpcXmrFormData>) {
+  const [query] = buildQuery({ ...formData, ...extra }).queries;
+  const [rule] = query.post_processing ?? [];
+  return (rule as unknown as { options: Record<string, unknown> }).options;
+}
+
+test('defaults: all rules, no baseline or exclusion sent', () => {
+  expect(options({})).toEqual({ value: 'viscosity', x: 'batch', x_rules: [1, 2, 3, 4], mr_rules: [1] });
+});
+
+test('rule checkboxes select the rules', () => {
+  expect(options({ x_rule_2: false, x_rule_4: false, mr_rule_1: false })).toMatchObject({
+    x_rules: [1, 3],
+    mr_rules: [],
+  });
+});
+
+test('baseline modes map to the operation options', () => {
+  expect(options({ baseline_mode: 'first_n', baseline_n: '19' }).baseline).toEqual({ mode: 'first_n', n: 19 });
+  expect(options({ baseline_mode: 'x_range', baseline_start: '', baseline_end: ' 20 ' }).baseline).toEqual({
+    mode: 'x_range',
+    start: null,
+    end: '20',
+  });
+  expect(options({ baseline_mode: 'column', baseline_column: 'trial' }).baseline).toEqual({
+    mode: 'column',
+    column: 'trial',
+  });
+  // incomplete settings fall back to the default (all points)
+  expect(options({ baseline_mode: 'first_n', baseline_n: '' })).not.toHaveProperty('baseline');
+  expect(options({ baseline_mode: 'x_range' })).not.toHaveProperty('baseline');
+  expect(options({ baseline_mode: 'column', baseline_column: null })).not.toHaveProperty('baseline');
+});
+
+test('exclusions map to the operation options', () => {
+  expect(options({ exclude_mode: 'x', exclude_x: '4, 17,, ' }).exclude).toEqual({ x: ['4', '17'] });
+  expect(options({ exclude_mode: 'column', exclude_column: 'special' }).exclude).toEqual({ column: 'special' });
+  expect(options({ exclude_mode: 'none', exclude_x: '4' })).not.toHaveProperty('exclude');
+});
+
+test('known values are sent only when they are numbers', () => {
+  expect(options({ known_center: '34', known_sigma: 0.45 })).toMatchObject({ center: 34, sigma: 0.45 });
+  expect(options({ known_center: 'abc', known_sigma: '' })).not.toHaveProperty('center');
+  expect(options({ known_center: 'abc', known_sigma: '' })).not.toHaveProperty('sigma');
+});
+
+test('flag columns used by the baseline or exclusion are queried too, once', () => {
+  const [query] = buildQuery({
+    ...formData,
+    baseline_mode: 'column',
+    baseline_column: 'trial',
+    exclude_mode: 'column',
+    exclude_column: 'trial',
+  }).queries;
+  expect(query.columns).toEqual(['batch', 'viscosity', 'trial']);
+  const [unused] = buildQuery({ ...formData, baseline_mode: 'all', baseline_column: 'trial' }).queries;
+  expect(unused.columns).toEqual(['batch', 'viscosity']);
 });

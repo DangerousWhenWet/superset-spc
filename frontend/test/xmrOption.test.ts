@@ -1,0 +1,128 @@
+import type { LineSeriesOption } from 'echarts/charts';
+import buildXmrOption, { XmrOptionInput, XmrPalette } from '../src/plugin/xmrOption';
+import { SpcXmrRow } from '../src/types';
+
+const palette: XmrPalette = {
+  text: 'TEXT',
+  textSecondary: 'TEXT2',
+  background: 'BG',
+  split: 'SPLIT',
+  limit: 'LIMIT',
+  signal: 'SIGNAL',
+  baseline: 'BASE',
+  spec: 'SPEC',
+  zone: 'ZONE',
+  fontFamily: 'sans',
+};
+
+function row(x: number, extra: Partial<SpcXmrRow> = {}): SpcXmrRow {
+  return {
+    batch: x, spc_x: 10 + x, spc_x_cl: 12, spc_x_ucl: 15, spc_x_lcl: 9,
+    spc_x_rule_1: false, spc_x_rule_2: false, spc_x_rule_3: false, spc_x_rule_4: false,
+    spc_mr: x === 1 ? null : 1, spc_mr_cl: 1, spc_mr_ucl: 3.27, spc_mr_lcl: 0, spc_mr_rule_1: false,
+    spc_baseline: true, spc_excluded: false, spc_any_signal: false,
+    ...extra,
+  };
+}
+
+const rows = [
+  row(1),
+  row(2, { spc_excluded: true, spc_baseline: false }),
+  row(3),
+  row(4, { spc_baseline: false, spc_x_rule_1: true, spc_any_signal: true }),
+  row(5, { spc_baseline: false, spc_x_rule_3: true, spc_any_signal: true }),
+];
+
+function input(display: Partial<XmrOptionInput['display']> = {}): XmrOptionInput {
+  return {
+    rows,
+    xLabels: rows.map(r => String(r.batch)),
+    valueLabel: 'viscosity',
+    xAxisTitle: 'batch',
+    height: 600,
+    palette,
+    display: { showMr: true, xPanelShare: 60, shadeBaseline: true, showZones: false, ...display },
+  };
+}
+
+type Option = {
+  grid: { top: number; height: number }[];
+  series: LineSeriesOption[];
+  tooltip: { formatter: (params: unknown) => string };
+  dataZoom: { xAxisIndex: number[] }[];
+  axisPointer: { link: unknown[] };
+};
+
+const build = (display?: Partial<XmrOptionInput['display']>) => buildXmrOption(input(display)) as unknown as Option;
+const byName = (option: Option, name: string, axis = 0) =>
+  option.series.find(s => s.name === name && s.xAxisIndex === axis)!;
+
+test('X and mR panels share x positions, tooltips and zoom', () => {
+  const option = build();
+  expect(option.grid).toHaveLength(2);
+  expect(option.axisPointer.link).toEqual([{ xAxisIndex: 'all' }]);
+  expect(option.dataZoom.every(zoom => zoom.xAxisIndex.length === 2)).toBe(true);
+  // the X panel gets its share of the space both panels divide
+  const [x, mr] = option.grid;
+  expect(x.height / (x.height + mr.height)).toBeCloseTo(0.6, 2);
+  expect(mr.top).toBeGreaterThan(x.top + x.height);
+});
+
+test('hiding the mR panel leaves one full-height panel', () => {
+  const option = build({ showMr: false });
+  expect(option.grid).toHaveLength(1);
+  expect(option.series.every(s => s.xAxisIndex === 0)).toBe(true);
+  expect(option.series.map(s => s.name)).not.toContain('Moving range');
+});
+
+test('limit and center lines come from the per-row columns', () => {
+  const option = build();
+  expect(byName(option, 'UCL').data).toEqual([15, 15, 15, 15, 15]);
+  expect(byName(option, 'CL').data).toEqual([12, 12, 12, 12, 12]);
+  expect(byName(option, 'UCL', 1).data).toEqual([3.27, 3.27, 3.27, 3.27, 3.27]);
+  expect(byName(option, 'UCL').lineStyle?.color).toBe('LIMIT');
+});
+
+test('points are colored by signal and excluded points are hollow', () => {
+  const data = byName(build(), 'viscosity').data as { value: number; itemStyle: Record<string, unknown> }[];
+  expect(data.map(d => d.value)).toEqual([11, 12, 13, 14, 15]);
+  expect(data[0].itemStyle).toMatchObject({ color: 'TEXT' });
+  expect(data[1].itemStyle).toMatchObject({ color: 'BG', borderColor: 'TEXT' });
+  expect(data[3].itemStyle).toMatchObject({ color: 'LIMIT' });
+  expect(data[4].itemStyle).toMatchObject({ color: 'SIGNAL' });
+});
+
+test('baseline shading follows spc_baseline as full-width bands, and mR ranges need both points in it', () => {
+  const option = build();
+  const band = byName(option, 'baseline') as unknown as { data: (number | null)[]; barWidth: string; yAxisIndex: number };
+  expect(band.data).toEqual([1, null, 1, null, null]);
+  expect(band.barWidth).toBe('100%');
+  expect(band.yAxisIndex).toBe(2); // the X panel's hidden 0-1 axis, after the two value axes
+  expect((byName(option, 'baseline', 1) as unknown as { data: unknown[] }).data).toEqual([null, null, null, null, null]);
+  expect(build({ shadeBaseline: false }).series.some(s => s.name === 'baseline')).toBe(false);
+  // the zoom slider previews the first series on the axis: it must be the data, not the shading
+  expect(option.series[0].name).toBe('viscosity');
+});
+
+test('numbers are shown with five significant digits and no trailing zeros', () => {
+  const html = build().tooltip.formatter([{ dataIndex: 3 }]);
+  expect(html).toContain('UCL 3.27)');
+  expect(html).not.toMatch(/\d\.\d*0[ )<]/);
+});
+
+test('optional zone and specification lines', () => {
+  expect(build().series.filter(s => s.name?.toString().includes('σ'))).toHaveLength(0);
+  const zones = build({ showZones: true }).series.filter(s => s.name?.toString().includes('σ'));
+  expect(zones.map(s => s.name)).toEqual(['+1σ', '−1σ', '+2σ', '−2σ']);
+  expect(zones[0].data?.[0]).toBeCloseTo(13); // 12 + (15 - 12) / 3
+  const specs = build({ lsl: 8, usl: 16 }).series.filter(s => s.name === 'LSL' || s.name === 'USL');
+  expect(specs.map(s => [s.name, s.data?.[0], s.lineStyle?.color])).toEqual([['LSL', 8, 'SPEC'], ['USL', 16, 'SPEC']]);
+});
+
+test('tooltip names the value, limits and signals in words', () => {
+  const html = build().tooltip.formatter([{ dataIndex: 3 }]);
+  expect(html).toContain('viscosity: <b>14</b>');
+  expect(html).toContain('UCL 15');
+  expect(html).toContain('Rule 1: beyond the control limits');
+  expect(build().tooltip.formatter([{ dataIndex: 1 }])).toContain('Excluded from the limit calculation');
+});
