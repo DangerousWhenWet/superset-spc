@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "superset-spc"
+dynamic = ["version"]
+description = "Superset post-processing operations for statistical process control (SPC) charts, computed with spc-core."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+    "spc-core>=0.1.0.dev0",
+    "pandas>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pylint>=3.3"]
+
+[tool.setuptools.dynamic]
+version = { attr = "superset_spc.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.pylint.main]
+py-version = "3.11"
+source-roots = ["src", "tests"]
+
+[tool.pylint."messages control"]
+disable = ["line-too-long", "trailing-whitespace"]
+
+[tool.pylint.design]
+max-args = 10  # post-processing operations take their options as keyword-only arguments

@@ -1,0 +1,15 @@
+'''
+Superset post-processing operations for SPC charts.
+
+Register them in superset_config.py:
+
+    from superset_spc import OPERATIONS
+    EXTRA_PANDAS_POSTPROCESSING_OPS = [*OPERATIONS]
+'''
+from superset_spc.operations import spc_xmr
+
+__version__ = '0.1.0.dev0'
+
+OPERATIONS = [spc_xmr]
+
+__all__ = ['OPERATIONS', 'spc_xmr']
