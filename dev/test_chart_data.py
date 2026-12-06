@@ -31,16 +31,16 @@ def dataset_id(client):
     return dataset['id']
 
 
-def chart_data(client, dataset_id, operation='spc_xmr', filters=(), **options):
+def chart_data(client, dataset_id, operation='spc_xmr', filters=(), columns=('batch', 'viscosity'), **options):
     '''
-    Raw-records query of batch and viscosity, post-processed by `operation` with `options`. `metrics` is deliberately
+    Raw-records query of `columns`, post-processed by `operation` with `options`. `metrics` is deliberately
     omitted: an empty metrics list makes Superset GROUP BY every column, silently merging identical readings.
     '''
     payload = {
         'datasource': {'id': dataset_id, 'type': 'table'},
         'force': True,
         'queries': [{
-            'columns': ['batch', 'viscosity'],
+            'columns': list(columns),
             'filters': list(filters),
             'orderby': [['batch', True]],
             'row_limit': 10000,
@@ -65,9 +65,13 @@ def _same(a, b):
     return a == b
 
 
-def test_response_matches_spc_xmr_run_locally(client, dataset_id):
-    result = chart_data(client, dataset_id, value='viscosity', x='batch')
-    expected = spc_xmr(pd.read_csv(VISCOSITY_CSV), value='viscosity', x='batch')
+@pytest.mark.parametrize('columns, options', [
+    (('batch', 'viscosity'), {'value': 'viscosity', 'x': 'batch'}),
+    (('trial', 'batch', 'viscosity'), {'value': 'viscosity', 'x': 'batch', 'groupby': ['trial'], 'baseline_points': 10}),
+])
+def test_response_matches_spc_xmr_run_locally(client, dataset_id, columns, options):
+    result = chart_data(client, dataset_id, columns=columns, **options)
+    expected = spc_xmr(pd.read_csv(VISCOSITY_CSV), **options)
     assert result['colnames'] == list(expected.columns)
     assert len(result['data']) == len(expected)
     for row, (_, want) in zip(result['data'], expected.iterrows()):
@@ -87,15 +91,15 @@ def test_qcc_viscosity_example_through_superset(client, dataset_id):
                         value='viscosity', x='batch', baseline_points=19)
     rows = result['data']
     assert len(rows) == 34
-    assert round(rows[0]['x_cl'], 5) == 33.98947
-    assert [group for group, row in enumerate(rows, start=1) if row['any_signal']] == list(range(27, 35))
+    assert round(rows[0]['spc_x_cl'], 5) == 33.98947
+    assert [group for group, row in enumerate(rows, start=1) if row['spc_any_signal']] == list(range(27, 35))
 
 
 def test_bad_option_is_a_clean_400(client, dataset_id):
     with pytest.raises(SupersetError) as excinfo:
         chart_data(client, dataset_id, value='no_such_column')
     assert excinfo.value.status == 400
-    assert '`value` must name a column' in excinfo.value.body
+    assert '`value` must name columns' in excinfo.value.body
 
 
 def test_unregistered_operation_is_rejected(client, dataset_id):
