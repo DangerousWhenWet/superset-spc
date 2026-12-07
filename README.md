@@ -30,13 +30,18 @@ points with a known special cause can be left out of the limits; Western Electri
 
 ### Option A: the Docker image
 
-`deploy/build.sh` builds an image from the official `apache/superset` image of the same release: it installs spc-core
-and superset-spc into Superset's Python environment and replaces the frontend with one rebuilt from Superset's source
-with the chart plugin added. It expects the spc-core checkout next to this repo (or `SPC_CORE_DIR`).
+`deploy/build.sh` builds an image from the official `apache/superset` image of the same release: it installs
+superset-spc (and spc-core) from PyPI into Superset's Python environment and replaces the frontend with one rebuilt
+from Superset's source with the chart plugin added. Build from a release tag, so that the frontend plugin matches the
+backend version on PyPI:
 
 ```bash
-deploy/build.sh                      # superset-spc:7.0.0rc3-<version>; SUPERSET_VERSION=... for another release
+git checkout v0.1.0
+deploy/build.sh                      # superset-spc:7.0.0rc3-0.1.0; SUPERSET_VERSION=... for another Superset release
 ```
+
+On main, between releases, the version is a development version (e.g. 0.1.1.dev0) that is not on PyPI, so the build
+uses the backend from the checkout instead; see the options at the top of [deploy/build.sh](deploy/build.sh).
 
 The frontend build needs a lot of memory (Superset allows webpack 8 GB) and takes a while the first time.
 

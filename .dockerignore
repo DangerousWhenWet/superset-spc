@@ -2,6 +2,7 @@
 *
 !backend/pyproject.toml
 !backend/README.md
+!backend/LICENSE
 !backend/src
 !frontend
 !deploy/register_plugins.py

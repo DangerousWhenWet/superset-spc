@@ -7,7 +7,8 @@ regenerating the lockfile of every Superset checkout it is built into.
 
 Between releases, main carries a development version: the next patch's (`0.1.1.dev0` after 0.1.0), or the next
 minor's (`0.2.0.dev0`) once main has a change that breaks the API. It sorts after the last release and before the
-next, so nothing built from main is mistaken for a release.
+next, so nothing built from main is mistaken for a release; deploy/build.sh then uses the backend from the checkout
+instead of PyPI.
 
 Release [spc-core](https://github.com/DangerousWhenWet/spc/blob/main/RELEASING.md) first when this release needs a
 new spc-core, and widen the `spc-core` requirement in `backend/pyproject.toml` if it is a new minor version (0.x

@@ -55,10 +55,11 @@ With the environment up and the datasets loaded:
 ### Against the Docker image
 
 The same tests run against the example deployment of the built image (see the top-level README), with the dev
-datasets loaded into its Postgres. Stop the dev environment first if memory is tight (`dev/compose.sh stop`):
+datasets loaded into its Postgres. To include unreleased spc-core changes, add `SPC_CORE_DIR=../spc` to the build. Stop the dev environment first if memory is tight (`dev/compose.sh stop`):
 
 ```bash
-deploy/build.sh
+export IMAGE=superset-spc:dev           # build.sh tags it, compose.yml runs it
+deploy/build.sh                         # a development version: backend from this checkout, spc-core from PyPI
 export SUPERSET_SECRET_KEY=$(openssl rand -base64 42) ADMIN_PASSWORD=admin SUPERSET_PORT=8090
 docker compose -f deploy/compose.yml up -d
 export SUPERSET_URL=http://localhost:8090 \
