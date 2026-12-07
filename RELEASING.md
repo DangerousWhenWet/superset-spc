@@ -2,7 +2,12 @@
 
 What gets released: the backend, as the `superset-spc` package on PyPI, and a `vX.Y.Z` tag on GitHub for the whole
 repo. The frontend plugin is not published anywhere (it is compiled into Superset from source, see the README), but
-it shares the version: keep `frontend/package.json` in step.
+it shares the release version: `frontend/package.json` is set at each release only, since changing it means
+regenerating the lockfile of every Superset checkout it is built into.
+
+Between releases, main carries a development version: the next patch's (`0.1.1.dev0` after 0.1.0), or the next
+minor's (`0.2.0.dev0`) once main has a change that breaks the API. It sorts after the last release and before the
+next, so nothing built from main is mistaken for a release.
 
 Release [spc-core](https://github.com/DangerousWhenWet/spc/blob/main/RELEASING.md) first when this release needs a
 new spc-core, and widen the `spc-core` requirement in `backend/pyproject.toml` if it is a new minor version (0.x
@@ -62,6 +67,9 @@ the built files are checked thoroughly before uploading.
    spc-core, one for superset-spc), as in spc-core's RELEASING.md.
 
 8. Optionally, a GitHub release for the tag, with the CHANGELOG entry as its notes.
+
+9. **Open the next version**, committed straight to main: set `__version__` to the next patch's development version
+   (`0.1.1.dev0` after 0.1.0) and add an empty `## Unreleased` CHANGELOG section.
 
 ## If something is wrong after uploading
 

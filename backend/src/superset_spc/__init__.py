@@ -8,7 +8,7 @@ Register them in superset_config.py:
 '''
 from superset_spc.operations import spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
 
-__version__ = '0.1.0'
+__version__ = '0.1.1.dev0'
 
 OPERATIONS = [spc_xmr, spc_xbar_r, spc_xbar_s, spc_p]
 
