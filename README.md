@@ -1,51 +1,47 @@
 # superset-spc
 
-Statistical process control (SPC) charts for [Apache Superset](https://superset.apache.org/), backed by
-[spc-core](https://github.com/DangerousWhenWet/spc) for all of the math:
+superset-spc adds statistical process control (SPC) charts to [Apache Superset](https://superset.apache.org/) 7.0.
+The calculations use [spc-core](https://github.com/DangerousWhenWet/spc).
 
-- **XmR Chart**: individual values and moving ranges, one measurement per row.
-- **X̄-R Chart**: subgroup averages and ranges, with subgroups formed by a column (lot, sample) or a timestamp and a time
-  grain (hour, day, ...). Limits follow each subgroup's size.
-- **X̄-S Chart**: subgroup averages and standard deviations, for larger subgroups (about ten or more), formed the same
-  way. The database computes each subgroup's standard deviation (`STDDEV_SAMP`): Superset supports it on a dataset
-  column for PostgreSQL, MySQL, DuckDB, Redshift and SingleStore; on other databases, use a custom SQL value column.
-- **p Chart**: proportion nonconforming per subgroup, from two metrics (nonconforming and inspected counts).
+> Status: alpha. Requires Superset 7.0. Tested on Superset 7.0.0rc3.
 
-Each chart computes its limits from all points, the first N, an x-axis range or a flag column, or takes known values;
-points with a known special cause can be left out of the limits; Western Electric rules 1-4 flag signals.
+## Charts
 
-> **Status:** early development. Requires Superset 7.0 (currently built and tested on 7.0.0rc3).
+| Chart | Data                                                   | Plots                                     |
+|-------|--------------------------------------------------------|-------------------------------------------|
+| XmR   | One measurement in each row                            | Individual values and moving ranges       |
+| X̄-R   | Measurements in subgroups                              | Subgroup averages and ranges              |
+| X̄-S   | Measurements in subgroups of approximately 10 or more  | Subgroup averages and standard deviations |
+| p     | Nonconforming and inspected counts for each subgroup   | Proportion nonconforming                  |
 
-## How it fits together
+A subgroup is a set of rows with the same value in a column, for example a lot number or a sample number. A subgroup
+can also be a time period, for example one hour or one day. On the subgroup charts, the control limits of each
+subgroup change with the size of the subgroup.
 
-- **backend/**: the `superset-spc` Python package. It provides Superset post-processing operations (`spc_xmr`,
-  `spc_xbar_r`, `spc_xbar_s`, `spc_p`) that compute control limits and rule signals with spc-core. Superset runs them
-  through its `EXTRA_PANDAS_POSTPROCESSING_OPS` setting, new in 7.0.
-- **frontend/**: the `@superset-ui/plugin-chart-spc` chart plugin. It builds each chart's query and draws the result; it
-  does no math. Superset cannot load chart plugins at runtime, so the plugin is compiled into Superset's frontend.
-- **deploy/**: a Docker image build and an example deployment.
-- **dev/**: a local Superset development environment with both pieces wired in (see [dev/README.md](dev/README.md)).
+All charts can do these tasks:
 
-## Installing
+- Calculate the control limits from all points, the first N points, an x-axis range, or a flag column.
+- Use known values instead of calculated values: the center line and sigma, or the proportion p on the p chart.
+- Exclude points that have a known special cause from the limit calculation.
+- Find signals with Western Electric rules 1 to 4.
 
-### Option A: the Docker image
+## Components
 
-`deploy/build.sh` builds an image from the official `apache/superset` image of the same release: it installs
-superset-spc (and spc-core) from PyPI into Superset's Python environment and replaces the frontend with one rebuilt
-from Superset's source with the chart plugin added. Build from a release tag, so that the frontend plugin matches the
-backend version on PyPI:
+| Directory   | Contents |
+|-------------|----------|
+| `backend/`  | The `superset-spc` Python package. It contains the Superset post-processing operations `spc_xmr`, `spc_xbar_r`, `spc_xbar_s` and `spc_p`. These operations calculate the control limits and find the signals. Superset 7.0 runs them through the setting `EXTRA_PANDAS_POSTPROCESSING_OPS`. |
+| `frontend/` | The chart plugin `@superset-ui/plugin-chart-spc`. It makes the query for each chart and draws the result. It does no calculations. Superset cannot load chart plugins at runtime, so you must compile the plugin into the Superset frontend. |
+| `deploy/`   | A Docker image build and an example deployment. |
+| `dev/`      | A local development environment. Refer to [dev/README.md](dev/README.md). |
 
-```bash
-git checkout v0.1.0
-deploy/build.sh                      # superset-spc:7.0.0rc3-0.1.0; SUPERSET_VERSION=... for another Superset release
-```
+## Install
 
-On main, between releases, the version is a development version (e.g. 0.1.1.dev0) that is not on PyPI, so the build
-uses the backend from the checkout instead; see the options at the top of [deploy/build.sh](deploy/build.sh).
+You can install superset-spc in two ways:
 
-The frontend build needs a lot of memory (Superset allows webpack 8 GB) and takes a while the first time.
+- Method A: Build a Docker image that contains Superset and superset-spc.
+- Method B: Add superset-spc to your own Superset build.
 
-The image still needs a Superset configuration that registers the operations, alongside your usual settings:
+Both methods need this configuration in `superset_config.py`:
 
 ```python
 from superset_spc import OPERATIONS as SPC_OPERATIONS
@@ -53,32 +49,70 @@ from superset_spc import OPERATIONS as SPC_OPERATIONS
 EXTRA_PANDAS_POSTPROCESSING_OPS = [*SPC_OPERATIONS]
 ```
 
-[deploy/superset_config.py](deploy/superset_config.py) is a complete minimal example, and
-[deploy/compose.yml](deploy/compose.yml) runs it with Postgres:
+Without this configuration, Superset rejects the data requests of the SPC charts. The error message says that the
+`operation` "Must be one of" the built-in operations.
+
+### Method A: Docker image
+
+The script `deploy/build.sh` starts from the official `apache/superset` image. It does these steps:
+
+1. It installs superset-spc and spc-core from PyPI into the Python environment of Superset.
+2. It builds the Superset frontend from the source of the same Superset release, with the chart plugin added.
+3. It replaces the frontend in the image with this build.
+
+Build from a release tag. Then the frontend plugin and the backend package have the same version:
 
 ```bash
-export SUPERSET_SECRET_KEY=$(openssl rand -base64 42) ADMIN_PASSWORD=...   # keep the secret key
-docker compose -f deploy/compose.yml up -d                                 # http://localhost:8088, user admin
+git checkout v0.1.0
+deploy/build.sh                      # Makes the image superset-spc:7.0.0rc3-0.1.0.
 ```
 
-### Option B: your own Superset build
+To build on a different Superset release, set `SUPERSET_VERSION`. The frontend build can use up to 8 GB of memory.
+The first build takes a long time.
 
-If you already build a custom Superset image or frontend:
+On main, the version is a development version, for example 0.1.1.dev0. PyPI does not have development versions, so
+the script installs the backend from the repository. The comments at the top of [deploy/build.sh](deploy/build.sh)
+describe all options.
 
-1. Install the backend into Superset's Python environment: `pip install superset-spc` (spc-core comes with it).
-2. Add the configuration lines above. Without them, the SPC charts' data requests are rejected: the `operation`
-   "Must be one of" Superset's built-in operations.
-3. Copy `frontend/` to `superset-frontend/plugins/plugin-chart-spc` in your Superset source, register it with
-   `python3 deploy/register_plugins.py <path to superset-frontend>`, update the lockfile
-   (`npm install --package-lock-only`), and build the frontend as usual (`npm ci && npm run build`).
-   [deploy/Dockerfile](deploy/Dockerfile) does exactly this.
+[deploy/superset_config.py](deploy/superset_config.py) is a minimal configuration.
+[deploy/compose.yml](deploy/compose.yml) runs the image with a Postgres database:
+
+```bash
+export SUPERSET_SECRET_KEY=$(openssl rand -base64 42) ADMIN_PASSWORD=...   # Keep the secret key.
+docker compose -f deploy/compose.yml up -d                                 # Open http://localhost:8088. User: admin.
+```
+
+### Method B: Your own Superset build
+
+1. Install the backend into the Python environment of Superset: `pip install superset-spc`. This command also
+   installs spc-core.
+2. Add the configuration above to `superset_config.py`.
+3. Copy `frontend/` to `superset-frontend/plugins/plugin-chart-spc` in your Superset source.
+4. Register the plugin: `python3 deploy/register_plugins.py <path to superset-frontend>`.
+5. Update the lockfile: `npm install --package-lock-only`.
+6. Build the frontend: `npm ci && npm run build`.
+
+[deploy/Dockerfile](deploy/Dockerfile) does the same steps.
+
+## Databases
+
+The X̄-S chart needs the standard deviation of each subgroup. The database calculates it with `STDDEV_SAMP`. For a
+dataset column, Superset 7.0 supports `STDDEV_SAMP` on PostgreSQL, MySQL, DuckDB, Redshift and SingleStore. For other
+databases, use a custom SQL column as the value. Superset then sends `STDDEV_SAMP(<expression>)` to the database
+without changes.
+
+The X̄-R chart uses only `COUNT`, `AVG`, `MIN` and `MAX`, which all databases support. The p chart uses the two
+metrics that you select.
 
 ## Releases
 
-[CHANGELOG.md](CHANGELOG.md) lists the changes in each release; [RELEASING.md](RELEASING.md) is the release procedure.
-The backend is published to PyPI as [superset-spc](https://pypi.org/project/superset-spc/); the frontend plugin is not
-published, as it is compiled into Superset from source.
+The backend is on PyPI as [superset-spc](https://pypi.org/project/superset-spc/). The frontend plugin is not on PyPI
+or npm, because you compile it into Superset from source.
+
+- [CHANGELOG.md](CHANGELOG.md) lists the changes in each release.
+- [RELEASING.md](RELEASING.md) gives the release procedure.
+- [ROADMAP.md](ROADMAP.md) lists possible next steps.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE).
+Apache-2.0. Refer to [LICENSE](LICENSE).

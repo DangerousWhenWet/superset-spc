@@ -1,48 +1,54 @@
 # superset-spc
 
-Statistical process control (SPC) charts for [Apache Superset](https://superset.apache.org/) 7.0: XmR, X̄-R, X̄-S
-and p charts with control limits and Western Electric rule signals, computed by
-[spc-core](https://pypi.org/project/spc-core/).
+superset-spc adds statistical process control (SPC) charts to [Apache Superset](https://superset.apache.org/) 7.0:
+XmR, X̄-R, X̄-S and p charts. The charts show control limits and the signals of the Western Electric rules. The
+calculations use [spc-core](https://pypi.org/project/spc-core/).
 
-This package is the backend half: Superset post-processing operations that turn a chart's query result into limits
-and signals. The charts themselves are a frontend plugin that has to be compiled into Superset's frontend (Superset
-cannot load chart plugins at runtime). The [superset-spc repository](https://github.com/DangerousWhenWet/superset-spc)
-has both, and a Docker image build that puts them together.
+This package is the backend. It contains Superset post-processing operations. These operations calculate the control
+limits and find the signals from the query result of a chart. The charts are a frontend plugin. Superset cannot load
+chart plugins at runtime, so you must compile the plugin into the Superset frontend. The
+[superset-spc repository](https://github.com/DangerousWhenWet/superset-spc) contains the backend, the frontend plugin,
+and a Docker image build that includes both.
 
-> **Status:** alpha. Requires Superset 7.0 (built and tested on 7.0.0rc3).
+> Status: alpha. Requires Superset 7.0. Tested on Superset 7.0.0rc3.
 
 ## Install
 
-Into Superset's Python environment:
+1. Install the package into the Python environment of Superset:
 
-```bash
-pip install superset-spc
-```
+   ```bash
+   pip install superset-spc
+   ```
 
-Then register the operations in `superset_config.py`:
+2. Register the operations in `superset_config.py`:
 
-```python
-from superset_spc import OPERATIONS as SPC_OPERATIONS
+   ```python
+   from superset_spc import OPERATIONS as SPC_OPERATIONS
 
-EXTRA_PANDAS_POSTPROCESSING_OPS = [*SPC_OPERATIONS]
-```
+   EXTRA_PANDAS_POSTPROCESSING_OPS = [*SPC_OPERATIONS]
+   ```
 
-and add the chart plugin to Superset's frontend build: see
-[Installing](https://github.com/DangerousWhenWet/superset-spc#installing).
+3. Add the chart plugin to the Superset frontend build. Refer to
+   [Install](https://github.com/DangerousWhenWet/superset-spc#install) in the repository.
 
 ## Operations
 
-| Operation    | Chart | Query rows                                                                        |
+| Operation    | Chart | Rows in the query result                                                          |
 |--------------|-------|-----------------------------------------------------------------------------------|
-| `spc_xmr`    | XmR   | one per individual value                                                          |
-| `spc_xbar_r` | X̄-R   | one per subgroup: `COUNT`, `AVG`, `MIN`, `MAX` of the measurement                 |
-| `spc_xbar_s` | X̄-S   | one per subgroup: `COUNT`, `AVG`, `STDDEV_SAMP` of the measurement                |
-| `spc_p`      | p     | one per subgroup: nonconforming and inspected counts                              |
+| `spc_xmr`    | XmR   | One row for each individual value                                                 |
+| `spc_xbar_r` | X̄-R   | One row for each subgroup: `COUNT`, `AVG`, `MIN` and `MAX` of the measurement     |
+| `spc_xbar_s` | X̄-S   | One row for each subgroup: `COUNT`, `AVG` and `STDDEV_SAMP` of the measurement    |
+| `spc_p`      | p     | One row for each subgroup: the nonconforming and inspected counts                 |
 
-Each computes limits from all points, the first N, an x-axis range or a flag column, or takes known values; points
-with a known special cause can be left out of the limits; series split by `groupby` columns get their own limits.
-The functions' docstrings document every option.
+All operations can do these tasks:
+
+- Calculate the control limits from all points, the first N points, an x-axis range, or a flag column.
+- Use known values instead of calculated values.
+- Exclude points that have a known special cause from the limit calculation.
+- Calculate separate limits for each series, when `groupby` columns split the data into series.
+
+The docstrings of the functions describe all options.
 
 ## License
 
-Apache-2.0. See [LICENSE](https://github.com/DangerousWhenWet/superset-spc/blob/main/LICENSE).
+Apache-2.0. Refer to [LICENSE](https://github.com/DangerousWhenWet/superset-spc/blob/main/LICENSE).

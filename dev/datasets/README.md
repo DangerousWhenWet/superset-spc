@@ -6,4 +6,4 @@
 | `pistonrings.csv` | Inside diameter of forged piston rings: 40 samples of 5; `trial` marks the first 25. `measured_at` is synthetic (one sample per hour, readings 10 minutes apart) so subgroups can also be formed by time grain | Montgomery (2005), Example 6.1, Tables 6.3-6.4; as the `pistonrings` dataset of qcc |
 | `orangejuice.csv` | Orange juice cans inspected in samples of 50: `defective` cans per sample; `trial` marks the first 30 samples | Montgomery (2005), Example 7.1, Tables 7.1-7.2; as the `orangejuice` dataset of qcc |
 
-Loaded into the dev database by `dev/load_datasets.py`.
+`dev/load_datasets.py` loads these files into the dev database.
