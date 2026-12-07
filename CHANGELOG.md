@@ -6,7 +6,8 @@ options or chart settings.
 
 ## Unreleased
 
-Nothing yet.
+- The Docker image build installs superset-spc and spc-core from PyPI for a release checkout, and builds the backend
+  from the checkout for a development version; an spc-core checkout is no longer needed (`SPC_CORE_DIR` is optional).
 
 ## 0.1.0 (2026-12-06)
 
