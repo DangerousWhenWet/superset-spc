@@ -30,6 +30,11 @@ All charts can do these tasks:
 - Show the dataset rows of a point: on a dashboard, right-click the point, then select "Drill to detail by". For a
   subgroup chart, these are all rows of the subgroup. Users need the Superset permission for drill to detail.
 - Show the numbers of the broken rules next to the flagged points, for example "1,3".
+- Show a line above the chart with the limits, for example
+  `X̄ 74.0012 [73.9885, 74.0139]   R 0.022 [0, 0.0466]   σ̂ 0.0095   limits from sample 1–25 (25 subgroups)`: the
+  center line and the limits of each panel, the process sigma (σ̂) that the limits use, and the points that the limits
+  come from. To lock the limits, copy the center line and σ̂ into "Known center" and "Known sigma". If the subgroup
+  sizes are different, the line gives the limits of the most frequent size ("at n = 5").
 - Set the axis titles, a number format and a unit. The Y-axis title can come from a column, for example `measurement`
   in a table with one row per measured value: with a filter on one measurement, the title is that measurement. If the
   chart shows more than one value of the column, it shows a warning, because limits from different measurements

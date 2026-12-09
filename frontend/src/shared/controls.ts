@@ -364,6 +364,19 @@ export function displaySection(lower?: { control: string; name: string; upperNam
             description: t('Write the numbers of the rules a point breaks next to it, for example "1" or "2,4".'),
           },
         },
+        {
+          name: 'show_limits_summary',
+          config: {
+            type: 'CheckboxControl',
+            label: t('Show the limits summary'),
+            default: true,
+            renderTrigger: true,
+            description: t(
+              'A line above the chart with the center line and limits of each panel, the sigma the limits use, and ' +
+                'the points they come from. Copy these values into the known values to lock the limits.',
+            ),
+          },
+        },
       ],
       [
         numberControl('lsl', t('Lower specification limit (LSL)'), specDescription, { renderTrigger: true }),

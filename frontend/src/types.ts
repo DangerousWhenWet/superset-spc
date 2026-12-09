@@ -56,6 +56,7 @@ export type SharedFormData = QueryFormData & {
   y_axis_max?: NumberText;
   // Display (render only)
   show_rule_numbers?: boolean;
+  show_limits_summary?: boolean;
   x_panel_share?: number;
   shade_baseline?: boolean;
   show_zones?: boolean;

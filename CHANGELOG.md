@@ -6,6 +6,8 @@ options or chart settings.
 
 ## Unreleased
 
+- Limits summary: a line above the chart with the center line and limits of each panel, σ̂ and the points that the
+  limits come from (Display setting, on by default).
 - Axes settings: X-axis, Y-axis and lower panel titles; the Y-axis title from a column, with a warning when the chart
   mixes values of the column; a number format and a unit; a fixed Y-axis range that grows to the data.
 - Rule numbers next to the flagged points (Display setting, on by default).

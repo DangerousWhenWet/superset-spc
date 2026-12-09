@@ -12,11 +12,17 @@ export default function transformProps(chartProps: ChartProps): SpcChartProps {
   };
   const valueLabel = measureName(chartProps, valueColumn ? getColumnLabel(valueColumn) : '', true);
   const spec = {
-    upper: { column: 'spc_xbar', name: valueLabel ? t('Average %s', valueLabel) : t('Average'), markExcluded: true },
-    lower: { column: 'spc_s', name: t('Standard deviation'), markExcluded: true },
+    upper: {
+      column: 'spc_xbar',
+      name: valueLabel ? t('Average %s', valueLabel) : t('Average'),
+      markExcluded: true,
+      symbol: 'X̄',
+    },
+    lower: { column: 'spc_s', name: t('Standard deviation'), markExcluded: true, symbol: 's' },
     showSize: true,
     subgroups: true,
     pointsWord: t('subgroups'),
+    sigmaHat: 'averages' as const,
   };
   return controlChartProps(chartProps, spec, xAxis, showS);
 }

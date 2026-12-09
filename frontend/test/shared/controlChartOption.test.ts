@@ -279,3 +279,44 @@ test('a warning is shown above the chart, next to the note on truncated data', (
   expect(option.grid[0].top).toBe(buildWith({}).grid[0].top + 18);
   expect(buildWith({}).title).toBeUndefined();
 });
+
+const summaryText = (option: AxesOption) =>
+  (option.title ?? []).map(title => title.text).find(text => text.includes('limits from'));
+
+test('limits summary: center line and limits of each panel, sigma, and the points the limits come from', () => {
+  const spec: ChartSpec = {
+    upper: { ...XMR.upper, symbol: 'X' },
+    lower: { ...XMR.lower!, symbol: 'mR' },
+    sigmaHat: 'individuals',
+  };
+  const option = buildControlChartOption({ ...input({ showSummary: true }, {}, spec) }) as unknown as AxesOption;
+  // baseline: batches 1 and 3 (2 is excluded, 4 and 5 are after it)
+  expect(summaryText(option)).toBe('X 12 [9, 15]   mR 1 [0, 3.27]   σ̂ 1   limits from batch 1–3 (2 points)');
+  // the summary gets its own line: the plot moves down
+  expect(option.grid[0].top).toBe(buildWith({}).grid[0].top + 18);
+  expect(summaryText(buildWith({ known: { center: true, sigma: true } }, { showSummary: true }))).toMatch(
+    /limits from known values$/,
+  );
+  expect(summaryText(buildWith({ known: { sigma: true } }, { showSummary: true }))).toMatch(/\(2 points\), known σ$/);
+  expect(summaryText(buildWith({}, { showSummary: true }, { width: COMPACT_WIDTH - 1 }))).toBeUndefined();
+  expect(summaryText(buildWith({}, { showSummary: false }))).toBeUndefined();
+});
+
+test('limits summary of subgroups: sigma from the averages, and the limits of the most frequent size', () => {
+  const sizedRows: SpcRow[] = [4, 5, 5, 3].map((n, index) => ({
+    sample: index + 1, spc_n: n, spc_xbar: 74, spc_xbar_cl: 74, spc_xbar_ucl: 74 + 0.03 / Math.sqrt(n),
+    spc_xbar_lcl: 74 - 0.03 / Math.sqrt(n), spc_r: 0.02, spc_r_cl: 0.02, spc_r_ucl: 0.04, spc_r_lcl: 0, spc_baseline: true,
+  }));
+  const spec: ChartSpec = {
+    upper: { column: 'spc_xbar', name: 'Average', symbol: 'X̄' },
+    lower: { column: 'spc_r', name: 'Range', symbol: 'R' },
+    showSize: true, subgroups: true, pointsWord: 'subgroups', sigmaHat: 'averages',
+  };
+  const option = buildControlChartOption({
+    ...input({ showSummary: true }, {}, spec), rows: sizedRows, xLabels: ['1', '2', '3', '4'], truncatedAt: 4,
+  }) as unknown as AxesOption;
+  expect(summaryText(option)).toBe(
+    'X̄ 74 [73.9866, 74.0134]   R 0.02 [0, 0.04] at n = 5   σ̂ 0.01   limits from all subgroups' +
+      '   ·   Showing the latest 4 subgroups',
+  );
+});

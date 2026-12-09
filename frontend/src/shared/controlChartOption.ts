@@ -26,6 +26,8 @@ export interface ChartDisplay {
   showZones: boolean;
   /** Write the numbers of the broken rules next to the flagged points (not on narrow charts). */
   showRuleNumbers?: boolean;
+  /** A line above the plot with the center lines, limits and sigma (not on narrow charts). */
+  showSummary?: boolean;
   lsl?: number;
   usl?: number;
   /** Fixed range of the upper panel's Y axis; it grows to show every point and line. */
@@ -45,6 +47,8 @@ export interface PanelSpec {
   pairedBaseline?: boolean;
   /** Draw points excluded from the limits hollow on this panel. */
   markExcluded?: boolean;
+  /** Short name in the limits summary, e.g. 'X̄' or 'mR'. */
+  symbol?: string;
 }
 
 export interface ChartSpec {
@@ -56,6 +60,18 @@ export interface ChartSpec {
   showSize?: boolean;
   /** What the points are, for the note on truncated data: 'points' unless given. */
   pointsWord?: string;
+  /**
+   * How the limits summary finds the process sigma from the upper panel: individuals (UCL − CL) / 3, or averages
+   * (UCL − CL) / 3 · √n. None for charts without one (p).
+   */
+  sigmaHat?: 'individuals' | 'averages';
+}
+
+/** Which known values ("standards given") the limits use instead of estimates. */
+export interface KnownValues {
+  center?: boolean;
+  sigma?: boolean;
+  p?: boolean;
 }
 
 /** A line of identifying information in the tooltip: a result column, its label, and how its value is shown. */
@@ -81,6 +97,8 @@ export interface ChartOptionInput {
   unit?: string;
   /** A warning above the chart, for example that it mixes measurements. */
   warning?: string;
+  /** Known values the limits use, for the limits summary. */
+  known?: KnownValues;
   width: number;
   height: number;
   display: ChartDisplay;
@@ -96,8 +114,8 @@ const RULE_NAMES: Record<number, string> = {
 };
 
 const LAYOUT = { top: 28, gap: 34, bottom: 64, left: 64, zoomHeight: 18 };
-/** Height of the warning line above the plot. */
-const WARNING_HEIGHT = 18;
+/** Height of a line of text above the plot (the warning, the limits summary). */
+const LINE_HEIGHT = 18;
 
 /** Below this width (e.g. a default dashboard tile, or edit mode) the chart drops labels, titles and the zoom slider. */
 export const COMPACT_WIDTH = 420;
@@ -345,14 +363,20 @@ function yRange(display: ChartDisplay) {
   };
 }
 
-/** Notes above the chart: the note on truncated data (right), and a warning (left). */
-function titles(input: ChartOptionInput) {
+/**
+ * Notes above the chart: a warning (left, first line), the limits summary (left, next line), and the note on truncated
+ * data (right of the first line; at the end of the summary when there is one, so that the two cannot overlap).
+ */
+function titles(input: ChartOptionInput, summary: string | undefined) {
   const { palette } = input;
   const notes = [];
-  if (input.truncatedAt) {
+  const truncated = input.truncatedAt
+    ? t('Showing the latest %s %s', input.truncatedAt, input.spec.pointsWord ?? t('points'))
+    : undefined;
+  if (truncated && !summary) {
     notes.push({
       text: '',
-      subtext: t('Showing the latest %s %s', input.truncatedAt, input.spec.pointsWord ?? t('points')),
+      subtext: truncated,
       right: 8,
       top: 0,
       subtextStyle: { color: palette.textSecondary, fontSize: 11 },
@@ -366,7 +390,86 @@ function titles(input: ChartOptionInput) {
       textStyle: { color: palette.limit, fontSize: 12, fontWeight: 'bold' as const },
     });
   }
+  if (summary) {
+    notes.push({
+      text: truncated ? `${summary}   ·   ${truncated}` : summary,
+      left: 8,
+      top: input.warning ? LINE_HEIGHT : 0,
+      textStyle: { color: palette.textSecondary, fontSize: 11, fontWeight: 'normal' as const },
+    });
+  }
   return notes.length > 0 ? notes : undefined;
+}
+
+/** Six significant digits (more than the labels, to copy into the known values); proportions as percentages. */
+function summaryNumber(input: ChartOptionInput, panel: PanelSpec, value: number | null): string {
+  if (value === null) return '–';
+  if (input.numberFormat) return input.numberFormat(value);
+  if (panel.percent) return `${Number((value * 100).toPrecision(5))}%`;
+  return String(Number(value.toPrecision(6)));
+}
+
+/** The row whose limits the summary gives: the last one of the most frequent subgroup size (ties: the larger size). */
+function summaryRow(input: ChartOptionInput): { row?: SpcRow; n?: number; sizesVary: boolean } {
+  const { rows, spec } = input;
+  const withLimits = rows.filter(row => num(row[`${spec.upper.column}_cl`]) !== null);
+  if (!spec.showSize) return { row: withLimits[withLimits.length - 1], sizesVary: false };
+  const counts = new Map<number, number>();
+  withLimits.forEach(row => {
+    const n = num(row.spc_n);
+    if (n !== null) counts.set(n, (counts.get(n) ?? 0) + 1);
+  });
+  const [n] = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0] ?? [];
+  if (n === undefined) return { sizesVary: false };
+  const matching = withLimits.filter(row => num(row.spc_n) === n);
+  return { row: matching[matching.length - 1], n, sizesVary: counts.size > 1 };
+}
+
+/** Where the limits come from: known values, all points, or the range of x values of the baseline. */
+function limitsSource(input: ChartOptionInput): string {
+  const { rows, xLabels, known = {} } = input;
+  const word = input.spec.pointsWord ?? t('points');
+  if (known.p || (known.center && known.sigma)) return t('limits from known values');
+  const used = rows.map((row, index) => (bool(row.spc_baseline) ? index : -1)).filter(index => index >= 0);
+  let source = '';
+  if (used.length === rows.length) source = t('limits from all %s', word);
+  else if (used.length > 0) {
+    const first = xLabels[used[0]];
+    const last = xLabels[used[used.length - 1]];
+    const span = first === last ? first : `${first}–${last}`;
+    source = t('limits from %s %s (%s %s)', input.xAxisTitle, span, used.length, word);
+  }
+  const knownParts = [known.center ? t('known center') : '', known.sigma ? t('known σ') : ''].filter(Boolean);
+  return [source, ...knownParts].filter(Boolean).join(', ');
+}
+
+/**
+ * One line with the limits: for each drawn panel the center line, then the LCL and UCL in brackets; the process sigma
+ * the limits use; and where the limits come from. With different subgroup sizes the limits differ by subgroup: the
+ * line gives those of the most frequent size.
+ */
+function limitsSummary(input: ChartOptionInput, lower: PanelSpec | undefined): string | undefined {
+  const { spec } = input;
+  const { row, n, sizesVary } = summaryRow(input);
+  if (!row) return undefined;
+  // a panel without limits in that row (e.g. the first moving range) is left out
+  const panels = (lower ? [spec.upper, lower] : [spec.upper]).filter(
+    panel => num(row[`${panel.column}_cl`]) !== null,
+  );
+  const parts = panels.map(panel => {
+    const value = (suffix: string) => summaryNumber(input, panel, num(row[`${panel.column}${suffix}`]));
+    return `${panel.symbol ?? panel.name} ${value('_cl')} [${value('_lcl')}, ${value('_ucl')}]`;
+  });
+  if (sizesVary && n !== undefined) parts[parts.length - 1] += ` ${t('at n = %s', n)}`;
+  const cl = num(row[`${spec.upper.column}_cl`]);
+  const ucl = num(row[`${spec.upper.column}_ucl`]);
+  if (spec.sigmaHat && cl !== null && ucl !== null) {
+    const sigma = ((ucl - cl) / 3) * (spec.sigmaHat === 'averages' ? Math.sqrt(n ?? 1) : 1);
+    parts.push(`σ̂ ${summaryNumber(input, spec.upper, sigma)}`);
+  }
+  const source = limitsSource(input);
+  if (source) parts.push(source);
+  return parts.join('   ');
 }
 
 /**
@@ -391,8 +494,10 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
       .map(value => `${t('LSL')} ${valueFormatter(input, spec.upper)(value, true)}`),
   ];
   const margin = margins(input, endLabels);
-  // a warning gets its own line above the plot
-  const layout = { ...margin, top: margin.top + (input.warning ? WARNING_HEIGHT : 0) };
+  const summary = compact || !display.showSummary ? undefined : limitsSummary(input, lower);
+  // the warning and the limits summary each get a line above the plot
+  const lines = (input.warning ? 1 : 0) + (summary ? 1 : 0);
+  const layout = { ...margin, top: margin.top + lines * LINE_HEIGHT };
 
   const usable = Math.max(input.height - layout.top - layout.bottom - (lower ? layout.gap : 0), 60);
   const upperHeight = lower ? Math.round((usable * display.upperShare) / 100) : usable;
@@ -483,7 +588,7 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
         ? []
         : [{ type: 'slider', xAxisIndex: axes, height: LAYOUT.zoomHeight, bottom: 6, textStyle: { color: palette.textSecondary } }]),
     ],
-    title: titles(input),
+    title: titles(input, summary),
     series,
   };
 }
