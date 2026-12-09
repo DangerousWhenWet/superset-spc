@@ -82,3 +82,22 @@ test('tooltip fields: lists shortened after 10 values, dates as dates, missing v
   expect(first).toMatch(/first: 2026-11-03 \d\d:00/);
   expect(option.tooltip.formatter([{ dataIndex: 1 }])).toContain('serial: SN13, SN14');
 });
+
+test('drill to detail: a time-grain subgroup filters its time bucket; a column subgroup ignores the grain', () => {
+  const hour = Date.UTC(2026, 2, 2, 11);
+  const timed = new ChartProps({
+    width: 800,
+    height: 600,
+    formData: {
+      datasource: '2__table', viz_type: 'spc_xbar_r', x_axis: 'measured_at', time_grain_sqla: 'PT1H',
+      value_column: 'diameter',
+    },
+    queriesData: [{ data: [{ ...xbarRows[0], measured_at: hour }], colnames: ['measured_at'], coltypes: [Temporal] }],
+    theme: supersetTheme,
+  });
+  expect(transformProps(timed).pointFilters?.(0)).toEqual([
+    { col: 'measured_at', op: '==', val: hour, formattedVal: expect.stringMatching(/^2026-03-02/), grain: 'PT1H' },
+  ]);
+  const bySample = chartProps('spc_xbar_r', { x_axis: 'sample', time_grain_sqla: 'P1D', value_column: 'diameter' }, xbarRows);
+  expect(transformProps(bySample).pointFilters?.(1)).toEqual([{ col: 'sample', op: '==', val: 2, formattedVal: '2' }]);
+});

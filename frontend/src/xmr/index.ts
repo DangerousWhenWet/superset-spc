@@ -1,5 +1,5 @@
 import { t } from '@apache-superset/core/translation';
-import { ChartMetadata, ChartPlugin } from '@superset-ui/core';
+import { Behavior, ChartMetadata, ChartPlugin } from '@superset-ui/core';
 import buildQuery from './buildQuery';
 import controlPanel from './controlPanel';
 import transformProps from './transformProps';
@@ -8,6 +8,7 @@ import thumbnail from '../images/xmr.png';
 import thumbnailDark from '../images/xmr-dark.png';
 
 const metadata = new ChartMetadata({
+  behaviors: [Behavior.DrillToDetail],
   category: t('Evolution'),
   description: t(
     'Individuals and moving range (XmR) control chart. Shows whether a process is stable: natural process ' +

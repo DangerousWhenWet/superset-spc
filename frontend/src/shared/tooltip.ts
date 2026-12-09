@@ -10,6 +10,7 @@ import {
   QueryFormMetric,
 } from '@superset-ui/core';
 import { SharedFormData } from '../types';
+import { DRILL_METRICS_CONTROL } from './drill';
 
 /** A list of a subgroup's values shows this many values in the tooltip, then how many more there are. */
 export const MAX_LISTED = 10;
@@ -96,6 +97,8 @@ export function tooltipSection(subgroups: boolean): ControlPanelSectionConfig {
       },
     ]);
   }
+  // not shown: it makes "Drill to detail by" available on the points (see drill.ts)
+  rows.push([DRILL_METRICS_CONTROL]);
   return { label: t('Tooltip'), expanded: true, controlSetRows: rows };
 }
 

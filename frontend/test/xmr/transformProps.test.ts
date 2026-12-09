@@ -60,3 +60,18 @@ test('formats temporal x values as dates', () => {
   );
   expect((props.echartOptions as Option).xAxis[0].data[0]).toMatch(/2026/);
 });
+
+test('drill to detail: the context-menu hook is passed on, and each point filters its own x value', () => {
+  const onContextMenu = jest.fn();
+  const props = new ChartProps({
+    width: 800,
+    height: 600,
+    formData: { datasource: '1__table', viz_type: 'spc_xmr', x_column: 'batch', value_column: 'viscosity' },
+    queriesData: [{ data: rows }],
+    theme: supersetTheme,
+    hooks: { onContextMenu },
+  });
+  const { onContextMenu: hook, pointFilters } = transformProps(props);
+  expect(hook).toBe(onContextMenu);
+  expect(pointFilters?.(1)).toEqual([{ col: 'batch', op: '==', val: 2, formattedVal: '2' }]);
+});

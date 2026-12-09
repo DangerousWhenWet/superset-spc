@@ -265,3 +265,24 @@ def test_subgroup_tooltip_list_from_postgres(client):
     rings = pd.read_csv(DATASETS / 'pistonrings.csv')
     times = rings.groupby('sample')['measured_at'].agg(lambda values: ', '.join(sorted(set(values))))
     assert {row['sample']: row['measured_at'] for row in result['data']} == times.to_dict()
+
+
+def _drill_rows(client, table, drill_filter):
+    '''The rows Superset's "Drill to detail" shows for a filter of the form the chart plugin sends (shared/drill.ts).'''
+    path = f'/datasource/samples?datasource_type=table&datasource_id={_dataset(client, table)}&force=true&per_page=100&page=1'
+    payload = {'filters': [drill_filter], 'extras': {}, 'granularity': None, 'time_range': None}
+    return client.request('POST', path, payload)['result']['data']
+
+
+def test_drill_to_detail_selects_the_rows_of_a_point(client):
+    rings = pd.read_csv(DATASETS / 'pistonrings.csv', parse_dates=['measured_at'])
+    sample_6 = rings[rings['sample'] == 6]
+    by_sample = _drill_rows(client, 'pistonrings', {'col': 'sample', 'op': '==', 'val': 6})
+    assert sorted(row['diameter'] for row in by_sample) == sorted(sample_6['diameter'])
+    # an hourly subgroup: the x value is the start of the hour, and the grain selects the whole hour
+    hour = sample_6['measured_at'].min().floor('h')
+    in_hour = rings[rings['measured_at'].dt.floor('h') == hour]
+    by_hour = _drill_rows(client, 'pistonrings', {'col': 'measured_at', 'op': '==', 'grain': 'PT1H',
+                                                  'val': int(hour.tz_localize('UTC').timestamp() * 1000)})
+    assert sorted(row['diameter'] for row in by_hour) == sorted(in_hour['diameter'])
+    assert len(_drill_rows(client, 'viscosity', {'col': 'batch', 'op': '==', 'val': 4})) == 1
