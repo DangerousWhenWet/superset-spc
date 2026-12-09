@@ -99,6 +99,8 @@ export interface ChartOptionInput {
   known?: KnownValues;
   /** The result column with the phase of each point: the chart marks where it changes. */
   phaseKey?: string;
+  /** Limits for each phase: the limits summary gives those of the last phase. */
+  phaseLimits?: boolean;
   width: number;
   height: number;
   display: ChartDisplay;
@@ -505,9 +507,21 @@ function summaryNumber(input: ChartOptionInput, panel: PanelSpec, value: number 
   return String(Number(value.toPrecision(6)));
 }
 
+/**
+ * The rows the limits summary is about: with limits for each phase, those of the last phase (the current limits), with
+ * its name; otherwise all rows.
+ */
+function summaryRows(input: ChartOptionInput): { rows: SpcRow[]; xLabels: string[]; phase?: string } {
+  const changes = input.phaseLimits ? phaseChanges(input.rows, input.phaseKey) : [];
+  const last = changes[changes.length - 1];
+  if (!last) return { rows: input.rows, xLabels: input.xLabels };
+  return { rows: input.rows.slice(last.index), xLabels: input.xLabels.slice(last.index), phase: last.name };
+}
+
 /** The row whose limits the summary gives: the last one of the most frequent subgroup size (ties: the larger size). */
 function summaryRow(input: ChartOptionInput): { row?: SpcRow; n?: number; sizesVary: boolean } {
-  const { rows, spec } = input;
+  const { spec } = input;
+  const { rows } = summaryRows(input);
   const withLimits = rows.filter(row => num(row[`${spec.upper.column}_cl`]) !== null);
   if (!spec.showSize) return { row: withLimits[withLimits.length - 1], sizesVary: false };
   const counts = new Map<number, number>();
@@ -523,18 +537,21 @@ function summaryRow(input: ChartOptionInput): { row?: SpcRow; n?: number; sizesV
 
 /** Where the limits come from: known values, all points, or the range of x values of the baseline. */
 function limitsSource(input: ChartOptionInput): string {
-  const { rows, xLabels, known = {} } = input;
+  const { known = {} } = input;
+  const { rows, xLabels, phase } = summaryRows(input);
   const word = input.spec.pointsWord ?? t('points');
-  if (known.p || (known.center && known.sigma)) return t('limits from known values');
+  const limits = phase !== undefined ? t('limits of phase %s', phase) : t('limits');
+  if (known.p || (known.center && known.sigma)) return `${limits} ${t('from known values')}`;
   const used = rows.map((row, index) => (bool(row.spc_baseline) ? index : -1)).filter(index => index >= 0);
-  let source = '';
-  if (used.length === rows.length) source = t('limits from all %s', word);
+  let from = '';
+  if (used.length === rows.length) from = t('from all %s', word);
   else if (used.length > 0) {
     const first = xLabels[used[0]];
     const last = xLabels[used[used.length - 1]];
     const span = first === last ? first : `${first}–${last}`;
-    source = t('limits from %s %s (%s %s)', input.xAxisTitle, span, used.length, word);
+    from = t('from %s %s (%s %s)', input.xAxisTitle, span, used.length, word);
   }
+  const source = from ? `${limits} ${from}` : phase !== undefined ? limits : '';
   const knownParts = [known.center ? t('known center') : '', known.sigma ? t('known σ') : ''].filter(Boolean);
   return [source, ...knownParts].filter(Boolean).join(', ');
 }

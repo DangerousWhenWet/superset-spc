@@ -150,3 +150,9 @@ test('phase: the query selects the phase column, and the operation copies it', (
   const [rule] = query.post_processing ?? [];
   expect((rule as unknown as { options: Record<string, unknown> }).options.phase).toBe('revision');
 });
+
+test('limits for each phase: sent only with a phase column', () => {
+  expect(operationOptions({ ...formData, phase_column: 'revision', phase_limits: true })?.stages).toBe(true);
+  expect(operationOptions({ ...formData, phase_column: 'revision' })).not.toHaveProperty('stages');
+  expect(operationOptions({ ...formData, phase_limits: true })).not.toHaveProperty('stages');
+});

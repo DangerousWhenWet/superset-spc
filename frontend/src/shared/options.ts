@@ -135,6 +135,7 @@ export function sharedOperationOptions(
     ...(exclude && { exclude }),
     ...(details.length > 0 && { details }),
     ...(phase && { phase }),
+    ...(phase && formData.phase_limits && { stages: true }),
     ...(spec && { spec }),
   };
 }

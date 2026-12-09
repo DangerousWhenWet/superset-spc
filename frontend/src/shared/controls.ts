@@ -89,9 +89,9 @@ function knownValueRows(known: KnownValues): ControlSetItem[][] {
 }
 
 /** The phase column: the state of the process for each row; the chart marks where it changes. */
-function phaseRow(words: PointWords): ControlSetItem[] {
+function phaseRows(words: PointWords): ControlSetItem[][] {
   const subgroupNote = words.flagNote ? t(' A subgroup gets the largest value of its rows.') : '';
-  return [
+  return [[
     {
       name: 'phase_column',
       config: optionalColumn(
@@ -104,7 +104,25 @@ function phaseRow(words: PointWords): ControlSetItem[] {
         () => true,
       ),
     },
-  ];
+  ], [
+    {
+      name: 'phase_limits',
+      config: {
+        type: 'CheckboxControl',
+        label: t('Calculate limits for each phase'),
+        default: false,
+        description: t(
+          'Each phase gets its own center line and limits, from its own %s, so new limits after a process change ' +
+            'do not change the past. The limit options above apply in each phase, for example the first N %s of ' +
+            'each phase. The rules restart at each phase. The limits summary and the capability are those of the ' +
+            'last phase.',
+          words.plural,
+          words.plural,
+        ),
+        visibility: ({ controls }: ControlPanelsContainerProps) => Boolean(controls?.phase_column?.value),
+      },
+    },
+  ]];
 }
 
 /** The Limits section: which points set the limits, exclusions, and known values. */
@@ -224,7 +242,7 @@ export function limitsSection(words: PointWords, known: KnownValues, extraRows: 
       ],
       ...knownValueRows(known),
       ...extraRows,
-      ...(known === 'columns' ? [] : [phaseRow(words)]),
+      ...(known === 'columns' ? [] : phaseRows(words)),
     ],
   };
 }
