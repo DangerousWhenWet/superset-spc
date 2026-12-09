@@ -13,12 +13,14 @@ export const SPC_XMR_VIZ_TYPE = 'spc_xmr';
 export const SPC_XBAR_R_VIZ_TYPE = 'spc_xbar_r';
 export const SPC_XBAR_S_VIZ_TYPE = 'spc_xbar_s';
 export const SPC_P_VIZ_TYPE = 'spc_p';
+export const SPC_OVERVIEW_VIZ_TYPE = 'spc_overview';
 
 /** Names of the backend post-processing operations (superset-spc, registered via EXTRA_PANDAS_POSTPROCESSING_OPS). */
 export const SPC_XMR_OPERATION = 'spc_xmr';
 export const SPC_XBAR_R_OPERATION = 'spc_xbar_r';
 export const SPC_XBAR_S_OPERATION = 'spc_xbar_s';
 export const SPC_P_OPERATION = 'spc_p';
+export const SPC_OVERVIEW_OPERATION = 'spc_overview';
 
 export type BaselineMode = 'all' | 'first_n' | 'x_range' | 'column';
 export type ExcludeMode = 'none' | 'column' | 'x';
@@ -119,6 +121,24 @@ export type SpcPFormData = SharedFormData & {
   p_rule_4?: boolean;
 };
 
+export type SpcOverviewFormData = SharedFormData & {
+  series_column?: QueryFormColumn;
+  x_column?: QueryFormColumn;
+  value_column?: QueryFormColumn;
+  known_center_column?: QueryFormColumn | null;
+  known_sigma_column?: QueryFormColumn | null;
+  lsl_column?: QueryFormColumn | null;
+  usl_column?: QueryFormColumn | null;
+  recent_points?: NumberText;
+  trend_points?: NumberText;
+  only_signals?: boolean;
+  x_rule_1?: boolean;
+  x_rule_2?: boolean;
+  x_rule_3?: boolean;
+  x_rule_4?: boolean;
+  mr_rule_1?: boolean;
+};
+
 export type SpcBaseline =
   | { mode: 'all' }
   | { mode: 'first_n'; n: number }
@@ -172,6 +192,23 @@ export interface SpcPOperationOptions extends SharedOperationOptions {
   rules?: WecoRule[];
 }
 
+/** Options of the backend `spc_overview` operation (see superset_spc.overview.spc_overview). */
+export interface SpcOverviewOperationOptions {
+  series: string;
+  value: string;
+  x: string;
+  baseline?: SpcBaseline;
+  exclude?: SpcExclude;
+  center_column?: string;
+  sigma_column?: string;
+  lsl?: string;
+  usl?: string;
+  recent?: number;
+  points?: number;
+  x_rules?: WecoRule[];
+  mr_rules?: WecoRule[];
+}
+
 /**
  * A post-processing rule for one of the SPC operations. Superset's PostProcessingRule union only lists its built-in
  * operations, and operations registered through EXTRA_PANDAS_POSTPROCESSING_OPS have no frontend counterpart, so the
@@ -181,7 +218,8 @@ export type SpcPostProcessingRule =
   | { operation: typeof SPC_XMR_OPERATION; options: SpcXmrOperationOptions }
   | { operation: typeof SPC_XBAR_R_OPERATION; options: SpcXbarROperationOptions }
   | { operation: typeof SPC_XBAR_S_OPERATION; options: SpcXbarSOperationOptions }
-  | { operation: typeof SPC_P_OPERATION; options: SpcPOperationOptions };
+  | { operation: typeof SPC_P_OPERATION; options: SpcPOperationOptions }
+  | { operation: typeof SPC_OVERVIEW_OPERATION; options: SpcOverviewOperationOptions };
 
 export function toPostProcessingRule(rule: SpcPostProcessingRule): PostProcessingRule {
   return rule as unknown as PostProcessingRule;

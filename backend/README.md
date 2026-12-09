@@ -33,12 +33,13 @@ and a Docker image build that includes both.
 
 ## Operations
 
-| Operation    | Chart | Rows in the query result                                                          |
-|--------------|-------|-----------------------------------------------------------------------------------|
-| `spc_xmr`    | XmR   | One row for each individual value                                                 |
-| `spc_xbar_r` | X̄-R   | One row for each subgroup: `COUNT`, `AVG`, `MIN` and `MAX` of the measurement     |
-| `spc_xbar_s` | X̄-S   | One row for each subgroup: `COUNT`, `AVG` and `STDDEV_SAMP` of the measurement    |
-| `spc_p`      | p     | One row for each subgroup: the nonconforming and inspected counts                 |
+| Operation      | Chart        | Rows in the query result                                                      |
+|----------------|--------------|-------------------------------------------------------------------------------|
+| `spc_xmr`      | XmR          | One row for each individual value                                             |
+| `spc_xbar_r`   | X̄-R          | One row for each subgroup: `COUNT`, `AVG`, `MIN` and `MAX` of the measurement |
+| `spc_xbar_s`   | X̄-S          | One row for each subgroup: `COUNT`, `AVG` and `STDDEV_SAMP` of the measurement |
+| `spc_p`        | p            | One row for each subgroup: the nonconforming and inspected counts             |
+| `spc_overview` | SPC Overview | One row for each individual value of all series                               |
 
 All operations can do these tasks:
 
@@ -46,6 +47,10 @@ All operations can do these tasks:
 - Use known values instead of calculated values.
 - Exclude points that have a known special cause from the limit calculation.
 - Calculate separate limits for each series, when `groupby` columns split the data into series.
+
+`spc_overview` makes an XmR chart for each value of its `series` column, and returns one row for each series: the
+status, the signals among the latest points, the latest value, the limits, Cpk, and the latest points for a small
+chart.
 
 The docstrings of the functions describe all options.
 

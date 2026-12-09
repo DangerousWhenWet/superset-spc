@@ -5,8 +5,8 @@ Superset's frontend only knows the chart plugins listed in its package.json and 
 `superset-frontend` directory, with this repo's frontend/ placed (or mounted) at plugins/plugin-chart-spc, this script
 makes those two edits:
     1. package.json: a `file:` dependency on plugins/plugin-chart-spc
-    2. MainPreset.ts: import the plugins and register them under the `spc_xmr`, `spc_xbar_r`, `spc_xbar_s` and `spc_p`
-       viz types
+    2. MainPreset.ts: import the plugins and register them under the `spc_xmr`, `spc_xbar_r`, `spc_xbar_s`, `spc_p`
+       and `spc_overview` viz types
 The caller then brings package-lock.json up to date (`npm install --package-lock-only`), since `npm ci` refuses a
 lockfile that does not match package.json. It exits with status 0 whether or not anything changed, and prints which.
 
@@ -21,7 +21,7 @@ import sys
 PACKAGE = '@superset-ui/plugin-chart-spc'
 PACKAGE_DIR = 'file:./plugins/plugin-chart-spc'
 PLUGINS = {'spc_xmr': 'SpcXmrChartPlugin', 'spc_xbar_r': 'SpcXbarRChartPlugin', 'spc_xbar_s': 'SpcXbarSChartPlugin',
-           'spc_p': 'SpcPChartPlugin'}
+           'spc_p': 'SpcPChartPlugin', 'spc_overview': 'SpcOverviewChartPlugin'}
 PRESET_IMPORT = f"import {{ {', '.join(PLUGINS.values())} }} from '{PACKAGE}';\n"
 PRESET_REGISTRATION = ''.join(f"        new {plugin}().configure({{ key: '{key}' }}),\n" for key, plugin in PLUGINS.items())
 # what earlier versions of this script added (fewer plugins), replaced on re-run

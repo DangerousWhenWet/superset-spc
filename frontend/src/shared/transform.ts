@@ -75,7 +75,7 @@ export function paletteFromTheme(theme: ChartProps['theme']): ChartPalette {
 
 // Full dates (with the time when there is one) suit category labels and tooltips better than tick-style smart dates.
 // Built directly rather than looked up by id, so it does not depend on the app having registered its formatters.
-const formatTime = createSmartDateDetailedFormatter();
+export const formatTime = createSmartDateDetailedFormatter();
 
 /** Category labels for the x values; timestamps (epoch milliseconds in the response) as smart dates. */
 function xLabels(rows: SpcRow[], xLabel: string, temporal: boolean): string[] {

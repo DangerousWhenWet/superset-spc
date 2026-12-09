@@ -6,4 +6,7 @@
 | `pistonrings.csv` | Inside diameter of forged piston rings: 40 samples of 5; `trial` marks the first 25. `measured_at` is synthetic (one sample per hour, readings 10 minutes apart) so subgroups can also be formed by time grain | Montgomery (2005), Example 6.1, Tables 6.3-6.4; as the `pistonrings` dataset of qcc |
 | `orangejuice.csv` | Orange juice cans inspected in samples of 50: `defective` cans per sample; `trial` marks the first 30 samples | Montgomery (2005), Example 7.1, Tables 7.1-7.2; as the `orangejuice` dataset of qcc |
 
-`dev/load_datasets.py` loads these files into the dev database.
+`dev/load_datasets.py` loads these files into the dev database. It also makes the table `measurements`: 50
+synthetic measurements of the same 500 units, one row per measured value, with spec limits and a `trial` flag for the
+first 100 units. Some measurements have a shift, an outlier or a drift near the end. It is the demo and test data of
+the SPC Overview chart.

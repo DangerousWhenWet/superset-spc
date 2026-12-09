@@ -25,6 +25,7 @@ import pandas as pd
 from spc_core.charts import p_chart, xbar_r, xbar_s, xmr
 from superset_spc.common import apply_chart, fail, numeric, require_columns, validate_shared
 from superset_spc.common import rules as validate_rules
+from superset_spc.overview import xmr_without_limits
 
 XBAR_R_STATS = ('n', 'mean', 'min', 'max')
 XBAR_S_STATS = ('n', 'mean', 'std')
@@ -57,15 +58,7 @@ def spc_xmr(df: pd.DataFrame, *, value: str, x: Optional[str] = None, groupby: O
                    mr_rules=mr_rules).to_frame()
 
     def no_limits(part: pd.DataFrame) -> pd.DataFrame:
-        values = numeric(part[value])
-        nan = np.full(len(values), np.nan)
-        frame = pd.DataFrame({'x': values.to_numpy(), 'x_cl': nan, 'x_ucl': nan, 'x_lcl': nan})
-        for rule in x_rules:
-            frame[f'x_rule_{rule}'] = False
-        frame = frame.assign(mr=values.diff().abs().to_numpy(), mr_cl=nan, mr_ucl=nan, mr_lcl=nan)
-        for rule in mr_rules:
-            frame[f'mr_rule_{rule}'] = False
-        return frame.assign(baseline=False, any_signal=False)
+        return xmr_without_limits(numeric(part[value]), x_rules, mr_rules)
 
     return apply_chart(df, shared, compute, fallback=no_limits)
 
