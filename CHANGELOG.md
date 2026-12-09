@@ -6,6 +6,10 @@ options or chart settings.
 
 ## Unreleased
 
+- Events from annotation layers (#25): the XmR, X̄-R, X̄-S and p charts accept event and interval layers ("Annotations
+  and Layers"), from native layers or Table charts. An event is a line before the first point at or after its time;
+  an interval shades its points. Works with a time x-axis, and with a number or text x-axis from a Table chart
+  source. The tooltip shows the events of the point.
 - Limits for each phase (#24): "Calculate limits for each phase" below the phase column. Each phase gets its own limits
   from its own points; the limit options apply in each phase (first N of each phase); the rules restart at each phase.
   The limits summary and the capability are those of the last phase. Backend option `stages` (spc-core `by_stage`).

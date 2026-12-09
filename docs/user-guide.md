@@ -188,6 +188,27 @@ phase.
 - A phase must have enough points to calculate limits. Otherwise the chart shows an error that names the phase. Known
   values apply to all phases.
 
+## Show events
+
+Some events are not a property of the rows, for example a tool change, maintenance or a new material lot. Show them
+from a Superset annotation layer, in the section "Annotations and Layers":
+
+- An event layer draws a line before the first point at or after the time of each event.
+- An interval layer shades the points from its start to its end. An interval between two points shows as a line.
+- On the upper panel, each event or interval shows its title at the top of the plot. The tooltip of a point shows
+  the events of that point, with their descriptions.
+
+The source of a layer can be:
+
+- A native annotation layer (Settings, Annotation layers). Its events have a start time and an end time. Use it when
+  the x-axis is a time.
+- A Table chart on another dataset, for example a table of tool changes. Select the column with the time of each
+  event, and optionally the end column, the title column and the description columns. The column must contain the
+  same kind of values as the x-axis: times for a time x-axis, or numbers for a batch or sample number. On a text
+  x-axis, an event shows at the point with the same value.
+
+Events outside the shown points are not shown. The layer options for color, line style, width and opacity apply.
+
 ## A table with one row for each measured value
 
 A test stand often writes one row for each measured value, for example:

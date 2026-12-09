@@ -1,5 +1,5 @@
 import { t } from '@apache-superset/core/translation';
-import { ControlPanelConfig, sharedControls } from '@superset-ui/chart-controls';
+import { ControlPanelConfig, sections, sharedControls } from '@superset-ui/chart-controls';
 import { axesSection, displaySection, limitsSection, signalsSection, specSection } from '../shared/controls';
 import { tooltipSection } from '../shared/tooltip';
 
@@ -55,6 +55,7 @@ const config: ControlPanelConfig = {
     limitsSection({ plural: t('points') }, 'center_sigma'),
     signalsSection({ prefix: 'x', name: 'X' }, { prefix: 'mr', name: 'mR' }),
     specSection(true),
+    sections.annotationsAndLayersControls,
     axesSection({ name: t('Moving range') }),
     displaySection({ control: 'show_mr', name: t('moving range'), upperName: t('Individuals') }),
   ],
