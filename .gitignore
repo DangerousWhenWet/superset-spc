@@ -12,3 +12,6 @@ dist/
 
 # Node
 node_modules/
+
+# saved report emails of the dev `reports` profile
+/dev/reports/out/
