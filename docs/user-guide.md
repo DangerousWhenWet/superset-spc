@@ -1,0 +1,238 @@
+# User guide
+
+This guide tells how to use the SPC charts in Superset. It does not tell how to install them. For the installation,
+refer to the [README](../README.md#install).
+
+- [Select a chart](#select-a-chart)
+- [Read the signals](#read-the-signals)
+- [Lock the limits](#lock-the-limits)
+- [Record special causes](#record-special-causes)
+- [A table with one row for each measured value](#a-table-with-one-row-for-each-measured-value)
+- [Capability](#capability)
+- [Get a list of signals](#get-a-list-of-signals)
+
+## Select a chart
+
+A control chart shows if a process is stable. The control limits come from the data. They show the variation that the
+process makes when nothing changes. A point outside the limits, or a pattern of points, is a signal: something in the
+process changed. Control limits are not specification limits. The specification limits tell what the customer
+accepts. The control limits tell what the process does.
+
+| Chart        | Use it when                                                                                        |
+|--------------|----------------------------------------------------------------------------------------------------|
+| XmR          | You have one measurement for each unit, batch or time, and no natural groups of measurements.      |
+| X̄-R          | You measure 2 to 9 units at the same time and under the same conditions (a subgroup).              |
+| X̄-S          | Your subgroups have approximately 10 or more units, or their sizes change much.                    |
+| p            | You count the nonconforming units in each sample, and the samples can have different sizes.       |
+| SPC Overview | You have many measurements and must find the measurements that have signals.                       |
+
+### XmR
+
+The upper panel shows the individual values. The lower panel shows the moving ranges: the difference between each
+value and the value before it. The moving ranges show the short-term variation. The limits of both panels come from
+the average moving range.
+
+Use the XmR chart for slow processes, for tests that destroy the unit, and for values that are already averages, for
+example the daily average of a laboratory result.
+
+### X̄-R and X̄-S
+
+The upper panel shows the average of each subgroup. The lower panel shows the spread in each subgroup: the range
+(largest value minus smallest value) on the X̄-R chart, the standard deviation on the X̄-S chart.
+
+A subgroup is a set of rows with the same value in the subgroup column, for example a sample number. A subgroup can
+also be a time period, for example one hour. Put units into one subgroup only if they were made under the same
+conditions. Then the spread in the subgroups shows the short-term variation, and the upper panel shows the changes
+between subgroups.
+
+If the subgroup sizes are different, the limits are different for each subgroup. A larger subgroup has narrower
+limits on the upper panel.
+
+### p
+
+The chart shows the proportion of nonconforming units in each sample. You select two metrics: the number of
+nonconforming units, and the number of inspected units. The limits are different for each sample size.
+
+### SPC Overview
+
+The overview makes an XmR chart for each measurement and shows one table row for each. The rows with signals come
+first. Use it on a dashboard to find the measurements that need attention. Then click a row to show that measurement
+in the other charts. Refer to
+[A table with one row for each measured value](#a-table-with-one-row-for-each-measured-value).
+
+## Read the signals
+
+The charts use the Western Electric rules 1 to 4. The rules compare the points with the center line (CL) and with the
+1, 2 and 3 sigma lines. The 3 sigma lines are the control limits (UCL and LCL). To see the 1 and 2 sigma lines on a
+chart, select "Show 1 and 2 sigma zones" in the Display section.
+
+The chart marks the point that completes the pattern of a rule. The numbers next to the point are the broken rules,
+for example "1,3". The tooltip of the point also gives the rules.
+
+### Rule 1: one point outside the control limits
+
+![Rule 1](images/rule-1.png)
+
+A large change, or one bad value. Examples: a tool broke, a different material was used, or the value was measured or
+recorded incorrectly.
+
+### Rule 2: two of three points beyond 2 sigma, on the same side
+
+![Rule 2](images/rule-2.png)
+
+The process average moved, or the variation increased.
+
+### Rule 3: four of five points beyond 1 sigma, on the same side
+
+![Rule 3](images/rule-3.png)
+
+A small shift of the process average.
+
+### Rule 4: eight points in a row on one side of the center line
+
+![Rule 4](images/rule-4.png)
+
+A small shift that continues, for example after a change of material lot or after maintenance.
+
+### The lower panel
+
+On the lower panel (moving range, range, or standard deviation), only rule 1 applies. A point above the upper limit
+shows that the variation increased. The ranges are skewed, so rules 2 to 4 do not apply.
+
+### False signals
+
+A stable process also breaks a rule sometimes. With rule 1 only, a stable process gives approximately one false
+signal in 370 points. With all four rules, it gives approximately one false signal in 90 points. On an overview of
+50 measurements, some measurements thus show signals at all times. To find only large changes, clear rules 2 to 4 in
+the Signals section.
+
+## Lock the limits
+
+By default, the limits come from all the points on the chart. When new points come in, the limits change. A slow
+drift then moves the limits with it, and the chart does not show the drift. Lock the limits after the process is
+stable:
+
+1. Find a period in which the process was stable: no signals, and at least 20 to 25 points or subgroups.
+2. In the Limits section, set "Compute limits from" to "An x-axis range" and type the first and last x values of the
+   period. You can also use "A flag column": a column that is true for the rows of the period.
+3. Read the limits summary: the line above the chart (shown by default; "Show the limits summary" in the Display
+   section). For example:
+   `X 33.9895 [32.8556, 35.1233]   mR 0.426471 [0, 1.39308]   σ̂ 0.37795   limits from batch 1–20 (19 points)`.
+4. Type the center line (here 33.9895) into "Known center". Type σ̂ (here 0.37795) into "Known sigma".
+5. Save the chart.
+
+The limits summary now says "limits from known values". New data does not change the limits.
+
+On the p chart, type the center line into "Known proportion" as a proportion: for 23.1%, type 0.231.
+
+On the SPC Overview chart, the known values come from columns: "Known center column" and "Known sigma column". Keep
+the locked limits in a table with one row for each measurement, and join it into a virtual dataset (refer to the next
+section for an example of a join).
+
+Calculate the limits again only after a known change of the process, for example new tooling. Do not calculate them
+again because of a signal: the signal is the information that the chart gives.
+
+## Record special causes
+
+When you find the cause of a signal, record it. Keep a table of the causes, with the unit or time, the cause and the
+action. Then join the table to the data in a virtual dataset. Example for the dev dataset `viscosity`:
+
+```sql
+SELECT v.batch, v.viscosity, c.cause, c.action, c.cause IS NOT NULL AS special_cause
+FROM spc.viscosity AS v
+LEFT JOIN spc.special_causes AS c ON c.batch = v.batch
+```
+
+To make a virtual dataset, run the query in SQL Lab, then save it as a dataset. Use the new dataset in the chart:
+
+- In the Limits section, set "Exclude from limits" to "Rows flagged in a column", and select `special_cause`. The
+  points with a known cause stay on the chart, but the limits do not use them.
+- In the Tooltip section, add `cause` and `action` to "Tooltip columns". The tooltip of each point then shows the
+  cause.
+
+On the subgroup charts, the tooltip column shows all the different values in the subgroup.
+
+## A table with one row for each measured value
+
+A test stand often writes one row for each measured value, for example:
+
+| measurement | serial  | measured_at      | value  | lsl   | usl   |
+|-------------|---------|------------------|--------|-------|-------|
+| thickness_A | SN00001 | 2026-01-01 00:00 | 2.4987 | 2.455 | 2.545 |
+| width_A     | SN00001 | 2026-01-01 00:00 | 10.012 | 9.92  | 10.08 |
+
+One control chart must show one measurement only. Limits from different measurements together are wrong.
+
+### One measurement on a control chart
+
+1. Make an XmR chart. Set "X-axis" to `measured_at` and "Value" to `value`.
+2. In the Axes section, set "Y-axis title from column" to `measurement`. The chart then uses the name of the
+   measurement as its title.
+3. Add the chart to a dashboard.
+4. On the dashboard, add a native filter of the type "Value" on the column `measurement`. Clear "Can select multiple
+   values". Select "Filter value is required" and "Select first filter value by default".
+
+The chart now always shows one measurement. If a chart shows more than one measurement, it shows a warning above the
+plot.
+
+The control charts take the specification limits as typed values (LSL and USL in the Display section). For spec limits
+from columns, use the SPC Overview chart. Spec limits from columns on the control charts are planned.
+
+### All measurements in an overview
+
+1. Make an SPC Overview chart. Set "Series" to `measurement`, "X-axis" to `measured_at` and "Value" to `value`.
+2. In the Overview section, set "LSL column" to `lsl` and "USL column" to `usl`. The chart then shows Cpk.
+3. Add the chart to the dashboard, above the XmR chart.
+
+Click a row of the overview: the XmR chart then shows that measurement. Click the row again to remove the filter.
+
+The row limit of the overview applies to all measurements together (default: 50,000 rows). If the data has more rows,
+increase the row limit, or filter the data to a shorter time.
+
+## Capability
+
+Capability compares the specification limits with the variation of the process. The values are valid only if the
+process is stable: no signals in the points that the limits come from. For an unstable process, the values do not
+predict the future output.
+
+| Index | Formula                                  | Meaning                                                              |
+|-------|------------------------------------------|----------------------------------------------------------------------|
+| Cp    | (USL − LSL) / 6σ̂                         | What the process can do if it is centered.                           |
+| Cpk   | min(USL − mean, mean − LSL) / 3σ̂         | What the process does, with its real center.                         |
+| Pp    | (USL − LSL) / 6s                         | As Cp, with the standard deviation of all points.                    |
+| Ppk   | min(USL − mean, mean − LSL) / 3s         | As Cpk, with the standard deviation of all points.                   |
+
+σ̂ is the short-term sigma of the control chart: it comes from the moving ranges, the ranges or the standard deviations
+of the subgroups. s is the standard deviation of all points, and includes the changes between subgroups. If Ppk is
+much smaller than Cpk, the process average moves.
+
+With only one specification limit, use the side that has a limit: (USL − mean) / 3σ̂ or (mean − LSL) / 3σ̂.
+
+Many customers require Cpk of 1.33 or more. A value of 1 means that the process just fits in the specification. The
+values assume that the data has an approximately normal distribution.
+
+The SPC Overview chart shows Cpk. It uses the latest spec limits of each measurement and σ̂ of its XmR chart. The
+other values, and capability on the control charts, are planned.
+
+## Get a list of signals
+
+Download a chart as a CSV file: in the chart menu, select "Download", then "Export to .CSV". The file has one row for
+each point of the chart, with these columns:
+
+| Column                                    | Contents                                                          |
+|-------------------------------------------|-------------------------------------------------------------------|
+| The x-axis column and the tooltip columns | As in the data                                                    |
+| `spc_x`, `spc_xbar`, `spc_p`, …           | The plotted values of the upper panel                             |
+| `spc_x_cl`, `spc_x_ucl`, `spc_x_lcl`, …   | The center line and the limits at each point                      |
+| `spc_x_rule_1` … `spc_x_rule_4`           | True if the point completes a pattern of that rule                |
+| `spc_mr`, `spc_r`, `spc_s`, …             | The lower panel, with its limits and rule 1                       |
+| `spc_n`                                   | The size of the subgroup (subgroup charts)                        |
+| `spc_baseline`                            | True if the limits use the point                                  |
+| `spc_excluded`                            | True if "Exclude from limits" removes the point from the limits   |
+| `spc_any_signal`                          | True if the point breaks one of the rules, on either panel        |
+
+To get the list of signals, filter the file on `spc_any_signal`. The file contains only the points that the chart
+shows: the "Latest N points" setting applies.
+
+The CSV file of the SPC Overview chart has one row for each measurement: the status, the number of signals, the
+broken rules, the latest value, the limits and Cpk.

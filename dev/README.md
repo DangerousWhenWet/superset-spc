@@ -24,11 +24,12 @@ User name and password: `admin` / `admin`.
 ## Other commands
 
 ```bash
-dev/compose.sh logs -f superset-light     # Show the application log.
-dev/compose.sh restart superset-light     # Load changes to the Python code in spc-core or backend/.
-dev/check_frontend.sh                     # Lint, type-check and test the chart plugin in the frontend container.
-.venv/bin/python dev/make_thumbnails.py   # Make the thumbnails of the chart picker again from the dev datasets.
-dev/compose.sh down                       # Stop the environment. Add -v to also delete the database volumes.
+dev/compose.sh logs -f superset-light      # Show the application log.
+dev/compose.sh restart superset-light      # Load changes to the Python code in spc-core or backend/.
+dev/check_frontend.sh                      # Lint, type-check and test the chart plugin in the frontend container.
+.venv/bin/python dev/make_thumbnails.py    # Make the thumbnails of the chart picker again from the dev datasets.
+.venv/bin/python dev/make_guide_images.py  # Make the rule examples of the user guide (docs/images) again.
+dev/compose.sh down                        # Stop the environment. Add -v to also delete the database volumes.
 ```
 
 ## Memory
