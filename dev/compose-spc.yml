@@ -34,3 +34,61 @@ services:
     environment:
       PYTHONPATH: *spc-pythonpath
       SUPERSET_LOAD_EXAMPLES: "no"  # we load our own SPC datasets (dev/load_datasets.py)
+
+  # Scheduled reports (`dev/compose.sh --profile reports up -d`): Redis, a Celery worker with a headless Chromium, the
+  # Celery scheduler, and a mail sink that saves the report emails in dev/reports/out. The web server is unchanged.
+  redis-reports:
+    profiles: [reports]
+    image: redis:7
+    restart: unless-stopped
+
+  superset-worker-light:
+    profiles: [reports]
+    build:
+      context: ../dev/reports
+    image: superset-spc-reports-worker
+    command: ["/app/docker/docker-bootstrap.sh", "worker"]
+    env_file: &reports-env-file
+      - path: docker/.env
+        required: true
+      - path: docker/.env-local
+        required: false
+    user: root
+    restart: unless-stopped
+    depends_on: [redis-reports, mail-sink]
+    volumes: &reports-volumes
+      - ./docker:/app/docker
+      - ./superset:/app/superset
+      - superset_home_light:/app/superset_home
+      - ../../spc/src:/app/spc-core/src:ro
+      - ../backend/src:/app/superset-spc-backend/src:ro
+      - ../dev/superset_config_docker.py:/app/pythonpath/superset_config_docker.py:ro
+      - ../dev/reports/superset_config_reports.py:/app/pythonpath/superset_config_reports.py:ro
+    environment: &reports-environment
+      DATABASE_HOST: db-light
+      DATABASE_DB: superset_light
+      POSTGRES_DB: superset_light
+      PYTHONPATH: *spc-pythonpath
+      SUPERSET_CONFIG_PATH: /app/pythonpath/superset_config_reports.py
+      CELERYD_CONCURRENCY: 1
+
+  superset-beat-light:
+    profiles: [reports]
+    image: superset-spc-superset-light
+    command: ["/app/docker/docker-bootstrap.sh", "beat"]
+    env_file: *reports-env-file
+    user: root
+    restart: unless-stopped
+    depends_on: [redis-reports]
+    volumes: *reports-volumes
+    environment: *reports-environment
+
+  mail-sink:
+    profiles: [reports]
+    image: superset-spc-superset-light
+    entrypoint: ["python", "/app/mail_sink.py", "/out"]
+    user: "${SPC_UID:-1000}:${SPC_GID:-1000}"  # the saved files belong to the host user
+    restart: unless-stopped
+    volumes:
+      - ../dev/reports/mail_sink.py:/app/mail_sink.py:ro
+      - ../dev/reports/out:/out

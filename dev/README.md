@@ -46,6 +46,37 @@ of memory, Linux can thrash: the desktop freezes, and only a hard reset helps. T
 - On a computer with 16 GB of memory or less, a user-space OOM killer such as `earlyoom` is a good protection for the
   whole system.
 
+## Scheduled reports
+
+The `reports` profile adds what Superset needs to send scheduled reports (Alerts & Reports):
+
+| Service                 | Use                                                                          |
+|-------------------------|------------------------------------------------------------------------------|
+| `redis-reports`         | The Celery broker.                                                           |
+| `superset-worker-light` | Runs the reports. A headless Chromium makes the screenshots.                 |
+| `superset-beat-light`   | Starts the reports at the times of their schedules (checks each minute).     |
+| `mail-sink`             | Receives the report emails and saves them in `dev/reports/out`. Sends none. |
+
+```bash
+dev/compose.sh --profile reports build superset-worker-light   # One time: adds Playwright and Chromium (about 1.2 GB).
+dev/compose.sh --profile reports up -d
+```
+
+Then make a report in Superset: **Settings > Alerts & reports > Reports**, or **Set up an email report** in the menu
+of a chart or a dashboard. Use any email address. After the report runs, `dev/reports/out` has the message (`.eml`)
+and its image or CSV file. The worker log shows errors: `dev/compose.sh logs -f superset-worker-light`.
+
+The worker and the scheduler use the configuration in `dev/reports/superset_config_reports.py`. The web server does
+not, and it continues without Celery. The worker needs about 1 GB of memory more. To stop the services:
+`dev/compose.sh --profile reports stop`.
+
+Notes:
+
+- A screenshot of the SPC overview shows the rows that fit: in a dashboard, the rows of its tile, as on the screen;
+  in a chart report, the rows that fit in 1200 pixels (about 33). The series with signals are first. A CSV report has
+  all rows.
+- The links in the emails go to http://localhost:9001.
+
 ## How superset-spc is added
 
 `compose-spc.yml` adds these changes to the compose file of Superset:

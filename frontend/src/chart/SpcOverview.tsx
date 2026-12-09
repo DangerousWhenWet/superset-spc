@@ -1,10 +1,19 @@
 import { CSSProperties, MouseEvent } from 'react';
+import { styled } from '@apache-superset/core/theme';
 import { t } from '@apache-superset/core/translation';
 import { ChartPalette } from '../shared/controlChartOption';
 import { OverviewRow, SpcOverviewProps } from '../overview/types';
 
 const TREND_WIDTH = 160;
 const TREND_HEIGHT = 30;
+
+/**
+ * The scroll box of the table. Its overflow is in a class, not an inline style: before a report screenshot, Superset
+ * removes the inline overflow of chart content, and in a dashboard the taller table then pushes into the chart title.
+ */
+const Scroll = styled.div`
+  overflow: auto;
+`;
 
 /** A small control chart: the latest points, the center line and the limits, and the points with a signal. */
 export function Trend({ row, palette }: { row: OverviewRow; palette: ChartPalette }) {
@@ -96,8 +105,8 @@ export default function SpcOverview(props: SpcOverviewProps) {
   };
 
   return (
-    <div
-      style={{ width, height, overflow: 'auto', color: palette.text, fontFamily: palette.fontFamily, fontSize: 12 }}
+    <Scroll
+      style={{ width, height, color: palette.text, fontFamily: palette.fontFamily, fontSize: 12 }}
       data-test="spc-overview"
     >
       {note && <div style={{ color: palette.textSecondary, padding: '0 8px 4px' }}>{note}</div>}
@@ -156,6 +165,6 @@ export default function SpcOverview(props: SpcOverviewProps) {
           </tbody>
         </table>
       )}
-    </div>
+    </Scroll>
   );
 }

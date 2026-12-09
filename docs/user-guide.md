@@ -236,3 +236,16 @@ shows: the "Latest N points" setting applies.
 
 The CSV file of the SPC Overview chart has one row for each measurement: the status, the number of signals, the
 broken rules, the latest value, the limits and Cpk.
+
+## Send the charts by email
+
+Superset can send a chart or a dashboard by email on a schedule: in the chart or dashboard menu, select "Set up an
+email report" (Superset needs a Celery worker, a headless browser and a mail server for this; refer to the Superset
+documentation on Alerts & Reports). The SPC charts appear in the email as on the screen, with the signals and the
+limits summary.
+
+For a daily check of many measurements, send the SPC Overview chart:
+
+- As an image, the email shows the rows that fit: in a dashboard, the rows of the chart's tile; as a single chart,
+  about 33 rows. The measurements with signals are first.
+- As a CSV file, the email has all measurements. Refer to [Get a list of signals](#get-a-list-of-signals).

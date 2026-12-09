@@ -6,6 +6,9 @@ options or chart settings.
 
 ## Unreleased
 
+- Scheduled reports: checked with a Superset report worker (chart and dashboard images, CSV). The SPC Overview chart
+  no longer covers its title in a dashboard report. User guide section "Send the charts by email". The dev
+  environment has an optional `reports` profile with a worker, a scheduler and a mail sink (`dev/README.md`).
 - User guide (`docs/user-guide.md`): the chart types, the rules with an example of each, locking the limits, special
   causes, tables with one row for each measured value, capability, and the list of signals from the CSV download.
 - SPC Overview chart: an XmR chart for each value of a series column (for example each measurement), as one table
