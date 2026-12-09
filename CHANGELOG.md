@@ -6,6 +6,9 @@ options or chart settings.
 
 ## Unreleased
 
+- Limits for each phase (#24): "Calculate limits for each phase" below the phase column. Each phase gets its own limits
+  from its own points; the limit options apply in each phase (first N of each phase); the rules restart at each phase.
+  The limits summary and the capability are those of the last phase. Backend option `stages` (spc-core `by_stage`).
 - Phases (#23): "Phase column" in the Limits section (XmR, X̄-R, X̄-S, p). The chart draws a line between the points
   where the value changes, with the new value above the plot, and the tooltip shows the phase. A subgroup gets the
   largest value of its rows. Backend option `phase` (the column is copied to the result).

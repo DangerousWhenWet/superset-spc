@@ -273,7 +273,7 @@ test('a warning is shown above the chart, next to the note on truncated data', (
 });
 
 const summaryText = (option: AxesOption) =>
-  (option.title ?? []).map(title => title.text).find(text => text.includes('limits from'));
+  (option.title ?? []).map(title => title.text).find(text => /limits (of phase .+ )?from/.test(text));
 
 test('limits summary: center line and limits of each panel, sigma, and the points the limits come from', () => {
   const spec: ChartSpec = {
@@ -368,4 +368,16 @@ test('phases: where the phase changes, a line at the left edge of the band of th
   expect(first.children).toEqual([expect.objectContaining({ type: 'text', style: expect.objectContaining({ text: 'Rev A' }) })]);
   expect(option.tooltip.formatter([{ dataIndex: 4 }])).toContain('Phase: Rev B');
   expect(build().series.some(s => (s as { type?: string }).type === 'custom')).toBe(false);
+});
+
+test('limits for each phase: the limits summary gives the limits of the last phase', () => {
+  const phased = rows.map((r, index) => ({
+    ...r, revision: index < 2 ? 'Rev A' : 'Rev B', spc_x_cl: index < 2 ? 11 : 13, spc_baseline: true,
+  }));
+  const summary = (phaseLimits: boolean) =>
+    summaryText(buildWith({ rows: phased, phaseKey: 'revision', phaseLimits }, { showSummary: true }));
+  expect(summary(true)).toBe('viscosity 13 [9, 15]   Moving range 1 [0, 3.27]   limits of phase Rev B from all points');
+  expect(summary(false)).toMatch(/^viscosity 13 .* {3}limits from all points$/);
+  phased[4].spc_baseline = false;
+  expect(summary(true)).toMatch(/limits of phase Rev B from batch 3–4 \(2 points\)$/);
 });

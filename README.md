@@ -41,7 +41,8 @@ All charts can do these tasks:
   come from. To lock the limits, copy the center line and σ̂ into "Known center" and "Known sigma". If the subgroup
   sizes are different, the line gives the limits of the most frequent size ("at n = 5").
 - Mark process changes, for example product revisions: a phase column (for example a SQL CASE) gives the state of
-  the process for each row, and the chart draws a labelled line where it changes.
+  the process for each row, and the chart draws a labelled line where it changes. Optionally, each phase gets its
+  own limits, so new limits do not change the past.
 - Draw the spec limits and a target, as typed values or from columns. A column gives each point the spec of its time,
   so a spec change does not change the past. With a spec limit, the XmR, X̄-R and X̄-S charts show Cp, Cpk, Pp and
   Ppk in the line above the chart, and a warning if the points of the limits have signals.

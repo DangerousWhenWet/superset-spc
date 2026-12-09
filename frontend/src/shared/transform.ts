@@ -164,6 +164,7 @@ export function controlChartProps(
       warning: warnings(titleFromRows(rawFormData, rows, Boolean(spec.subgroups)).warning, rows),
       known: knownValues(rawFormData),
       phaseKey: phaseKey(rawFormData, Boolean(spec.subgroups)),
+      phaseLimits: Boolean(rawFormData.phase_limits && rawFormData.phase_column),
       width,
       height,
       display: {

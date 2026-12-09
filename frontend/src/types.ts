@@ -45,6 +45,7 @@ export type SharedFormData = QueryFormData & {
   exclude_column?: QueryFormColumn | null;
   exclude_x?: string | null;
   phase_column?: QueryFormColumn | null;
+  phase_limits?: boolean;
   // Tooltip (tooltip_metrics on the subgroup charts only)
   tooltip_columns?: QueryFormColumn[] | null;
   tooltip_metrics?: QueryFormMetric[] | null;
@@ -172,6 +173,8 @@ export interface SharedOperationOptions {
   details?: string[];
   /** Result column with the phase of each point (copied from the query). */
   phase?: string;
+  /** Limits for each phase (needs `phase`). */
+  stages?: boolean;
   spec?: SpcSpec;
 }
 

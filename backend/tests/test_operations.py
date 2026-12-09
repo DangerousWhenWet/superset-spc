@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from spc_core.charts import xmr
-from superset_spc import OPERATIONS, spc_xmr
+from superset_spc import OPERATIONS, spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
 
 VISCOSITY = [34.05, 34.40, 33.59, 35.96, 34.70, 33.51, 33.79, 34.04, 34.52, 33.75]
 OTHER_LINE = [12.1, 11.8, 12.4, 12.0, 11.7, 12.3]
@@ -259,3 +259,53 @@ def test_phase_column_must_exist_and_be_a_name():
         spc_xmr(_query_result(), value='viscosity', x='batch', phase='revision')
     with pytest.raises(ValueError, match='column name'):
         spc_xmr(_query_result(), value='viscosity', x='batch', phase=['revision'])
+
+
+def _shifted(n_a: int = 25, n_b: int = 20) -> pd.DataFrame:
+    rng = np.random.default_rng(3)
+    values = np.concatenate([rng.normal(10, 1, n_a), rng.normal(15, 1, n_b)])
+    return pd.DataFrame({'unit': range(n_a + n_b), 'value': values,
+                         'revision': ['A'] * n_a + ['B'] * n_b})
+
+
+def test_stages_give_each_phase_the_limits_of_its_own_chart():
+    df = _shifted()
+    out = spc_xmr(df, value='value', x='unit', phase='revision', stages=True)
+    for rows in (slice(0, 25), slice(25, 45)):
+        expected = spc_xmr(df.iloc[rows], value='value', x='unit')
+        actual = out.iloc[rows].reset_index(drop=True)
+        pd.testing.assert_frame_equal(actual.drop(columns='revision'), expected, check_dtype=False)
+    assert np.isnan(out['spc_mr'].iloc[25])
+
+
+def test_stages_apply_first_n_in_each_phase():
+    out = spc_xmr(_shifted(), value='value', x='unit', phase='revision', stages=True,
+                  baseline={'mode': 'first_n', 'n': 10})
+    assert list(out['spc_baseline']) == [True] * 10 + [False] * 15 + [True] * 10 + [False] * 10
+
+
+def test_stages_capability_uses_the_last_phase():
+    df = _shifted()
+    out = spc_xmr(df, value='value', x='unit', phase='revision', stages=True, spec={'lsl': 11, 'usl': 19})
+    last = spc_xmr(df.iloc[25:], value='value', x='unit', spec={'lsl': 11, 'usl': 19})
+    assert out['spc_cpk'].iloc[0] == pytest.approx(last['spc_cpk'].iloc[0])
+
+
+def test_stages_on_the_subgroup_charts():
+    df = pd.DataFrame({'lot': range(12), 'n': 5, 'mean': [10, 10.2, 9.9, 10.1, 10, 9.8, 12, 12.1, 11.9, 12.2, 12, 11.8],
+                       'min': 9.0, 'max': 11.0, 'std': 0.5, 'tool': ['old'] * 6 + ['new'] * 6,
+                       'bad': [1, 2, 1, 0, 1, 2, 5, 6, 4, 5, 6, 5], 'checked': 100})
+    xr = spc_xbar_r(df, stats={'n': 'n', 'mean': 'mean', 'min': 'min', 'max': 'max'}, x='lot', phase='tool',
+                    stages=True)
+    assert xr['spc_xbar_cl'].iloc[0] == pytest.approx(10.0) and xr['spc_xbar_cl'].iloc[-1] == pytest.approx(12.0)
+    xs = spc_xbar_s(df, stats={'n': 'n', 'mean': 'mean', 'std': 'std'}, x='lot', phase='tool', stages=True)
+    assert xs['spc_xbar_cl'].nunique() == 2
+    pc = spc_p(df, nonconforming='bad', inspected='checked', x='lot', phase='tool', stages=True)
+    assert pc['spc_p_cl'].iloc[0] == pytest.approx(7 / 600) and pc['spc_p_cl'].iloc[-1] == pytest.approx(31 / 600)
+
+
+def test_stages_need_the_phase_column():
+    with pytest.raises(ValueError, match='needs the `phase`'):
+        spc_xmr(_shifted(), value='value', x='unit', stages=True)
+    with pytest.raises(ValueError, match='true or false'):
+        spc_xmr(_shifted(), value='value', x='unit', phase='revision', stages='yes')

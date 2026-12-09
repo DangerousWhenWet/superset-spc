@@ -3,10 +3,12 @@ Plumbing shared by the post-processing operations: option validation, which rows
 output (passed-through query columns, then the chart's columns prefixed with `spc_`).
 '''
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Iterable, List, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
+
+from spc_core.stages import by_stage, stage_runs
 
 try:  # a clean HTTP 400 inside Superset; plain ValueError when used (or tested) without it
     from superset.exceptions import InvalidPostProcessingError as OptionsError
@@ -43,7 +45,7 @@ def numeric(column: pd.Series) -> pd.Series:
 
 
 @dataclass(frozen=True)
-class Shared:
+class Shared:  # pylint: disable=too-many-instance-attributes  # one attribute per option
     '''Options every operation accepts: point order, series, and which points set the limits.'''
     operation: str
     x: Optional[str]
@@ -52,6 +54,7 @@ class Shared:
     exclude: Optional[dict]
     details: Tuple[str, ...] = ()
     phase: Optional[str] = None
+    stages: bool = False
 
     @property
     def passed_through(self) -> List[str]:
@@ -105,7 +108,7 @@ def _validate_details(operation: str, df: pd.DataFrame, details: Optional[List[s
 
 def validate_shared(operation: str, df: pd.DataFrame, *, x: Optional[str], groupby: Optional[List[str]],
                     baseline: Optional[dict], exclude: Optional[dict], details: Optional[List[str]] = None,
-                    phase: Optional[str] = None) -> Shared:
+                    phase: Optional[str] = None, stages: bool = False) -> Shared:
     '''Validated shared options; fails with a clear message on anything the chart cannot use.'''
     groupby = list(groupby or [])
     require_columns(operation, df, 'x', [x] if x is not None else [])
@@ -113,9 +116,13 @@ def validate_shared(operation: str, df: pd.DataFrame, *, x: Optional[str], group
     if phase is not None and not isinstance(phase, str):
         fail(operation, f'`phase` must be a column name; got {phase!r}')
     require_columns(operation, df, 'phase', [phase] if phase is not None else [])
+    if not isinstance(stages, bool):
+        fail(operation, f'`stages` must be true or false; got {stages!r}')
+    if stages and phase is None:
+        fail(operation, '`stages` needs the `phase` column: the limits are calculated for each phase')
     shared = Shared(operation=operation, x=x, groupby=groupby, baseline=_validate_baseline(operation, df, baseline, x),
                     exclude=_validate_exclude(operation, df, exclude, x),
-                    details=_validate_details(operation, df, details), phase=phase)
+                    details=_validate_details(operation, df, details), phase=phase, stages=stages)
     keys = [*groupby, *([x] if x is not None else [])]
     if len(set(keys)) < len(keys):
         fail(operation, f'`x` and `groupby` columns must be distinct; got x={x!r}, groupby={groupby!r}')
@@ -174,6 +181,39 @@ def _limits_mask(part: pd.DataFrame, shared: Shared, excluded: np.ndarray) -> np
     return mask & ~excluded
 
 
+def _stages(part: pd.DataFrame, shared: Shared) -> List[Tuple[Any, slice]]:
+    '''The stages of a series with `stages`: runs of rows with the same phase (none without `stages`).'''
+    return stage_runs(part[shared.phase].tolist()) if shared.stages else []
+
+
+def _series_mask(part: pd.DataFrame, shared: Shared, excluded: np.ndarray) -> np.ndarray:
+    '''The limits mask of a series; with stages, the baseline applies in each stage (e.g. the first N of each).'''
+    runs = _stages(part, shared)
+    if not runs:
+        return _limits_mask(part, shared, excluded)
+    return np.concatenate([_limits_mask(part.iloc[rows], shared, excluded[rows]) for _, rows in runs])
+
+
+class ChartRun(NamedTuple):
+    '''A chart of a series: `result` for all rows; `current`, the result of the rows (positions) of the last stage.'''
+    result: Any
+    current: Any
+    rows: slice
+
+
+def run_chart(shared: Shared, part: pd.DataFrame, chart: Callable[..., Any], *inputs: pd.Series,
+              baseline: np.ndarray, **options: Any) -> ChartRun:
+    '''
+    `chart(*inputs, baseline, **options)` for a series; with stages, separately for each stage (spc_core `by_stage`):
+    each phase gets its own limits. Capability uses `current`, the last stage.
+    '''
+    if not _stages(part, shared):
+        result = chart(*inputs, baseline, **options)
+        return ChartRun(result, result, slice(0, len(part)))
+    staged = by_stage(chart, part[shared.phase].tolist(), *inputs, baseline=baseline, **options)
+    return ChartRun(staged.result, staged.last, staged.stages[-1].positions)
+
+
 Compute = Callable[[pd.DataFrame, np.ndarray], pd.DataFrame]
 
 
@@ -191,7 +231,7 @@ def apply_chart(df: pd.DataFrame, shared: Shared, compute: Compute,
     for _, part in series:
         excluded = _excluded(part, shared)
         try:
-            frame = compute(part, _limits_mask(part, shared, excluded))
+            frame = compute(part, _series_mask(part, shared, excluded))
         except ValueError as exc:
             if fallback is None or not shared.groupby:
                 fail(shared.operation, str(exc))

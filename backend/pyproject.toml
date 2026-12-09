@@ -13,7 +13,7 @@ authors = [{ name = "Jeremy Bechen" }]
 requires-python = ">=3.11"
 keywords = ["superset", "apache superset", "statistical process control", "spc", "control chart"]
 dependencies = [
-    # 0.1.1: spc_core.capability. Until spc-core 0.1.1 is on PyPI, the bound includes its development version;
+    # 0.1.1: spc_core.capability and spc_core.stages. Until spc-core 0.1.1 is on PyPI, the bound includes its development version;
     # set it to >=0.1.1 for the release. spc-core is 0.x: a minor release may change its API.
     "spc-core>=0.1.1.dev0,<0.2",
     "pandas>=2.0",

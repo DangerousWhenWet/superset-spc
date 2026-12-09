@@ -170,6 +170,24 @@ time, a serial number or a batch. On the subgroup charts, a subgroup gets the la
 
 The phase only marks the changes. The limits still come from the points that the Limits section selects.
 
+### Limits for each phase
+
+After a process change, the old limits do not apply to the new process. If you calculate the limits again from all
+points, the old points get the new limits, and a correct old point can show as out of control.
+
+Select "Calculate limits for each phase" below the phase column. Each phase then gets its own center line and limits,
+from its own points only. The limits change in a step at each phase line. The old points keep the limits of their
+phase.
+
+- The limit options apply in each phase. "First N points" uses the first N points of each phase. Thus a new phase gets
+  its own limits from its first N points, and the old phases do not change.
+- The rules restart at each phase: a run of points does not continue across a phase line. On the XmR chart, the
+  first point of a phase has no moving range.
+- The limits summary shows the limits of the last phase, for example "limits of phase Rev B from all points". The
+  capability (Cp, Cpk, Pp, Ppk) is also that of the last phase.
+- A phase must have enough points to calculate limits. Otherwise the chart shows an error that names the phase. Known
+  values apply to all phases.
+
 ## A table with one row for each measured value
 
 A test stand often writes one row for each measured value, for example:

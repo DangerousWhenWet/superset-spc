@@ -47,7 +47,8 @@ All operations can do these tasks:
 - Use known values instead of calculated values.
 - Exclude points that have a known special cause from the limit calculation.
 - Calculate separate limits for each series, when `groupby` columns split the data into series.
-- Copy a phase column (the state of the process, for example the product revision) to the result (`phase`).
+- Copy a phase column (the state of the process, for example the product revision) to the result (`phase`), and
+  optionally calculate the limits for each phase (`stages`, spc-core `by_stage`).
 - Add the spec limits and target of each row (`spec`: typed values or columns), and on the XmR, X̄-R and X̄-S charts
   Cp, Cpk, Pp and Ppk with the spec limits of the latest row. spc-core calculates them (`spc_core.capability`).
 

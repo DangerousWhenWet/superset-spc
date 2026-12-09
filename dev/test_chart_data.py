@@ -420,3 +420,17 @@ def test_phase_from_a_sql_case_is_copied_to_the_result(client, dataset_id):
     assert result['colnames'][:3] == ['batch', 'revision', 'spc_x']
     phases = [row['revision'] for row in result['data']]
     assert phases == ['Rev A'] * 19 + ['Rev B'] * (len(phases) - 19)
+
+
+def test_limits_for_each_phase_from_postgres(client, dataset_id):
+    revision = {'sqlExpression': "CASE WHEN batch < 20 THEN 'Rev A' ELSE 'Rev B' END", 'label': 'revision',
+                'expressionType': 'SQL'}
+    result = chart_data(client, dataset_id, columns=('batch', 'viscosity', revision), value='viscosity', x='batch',
+                        phase='revision', stages=True, baseline={'mode': 'first_n', 'n': 10})
+    rows = result['data']
+    a, b = rows[:19], rows[19:]
+    assert len({row['spc_x_cl'] for row in a}) == 1 and len({row['spc_x_cl'] for row in b}) == 1
+    assert a[0]['spc_x_cl'] == pytest.approx(sum(row['spc_x'] for row in a[:10]) / 10)
+    assert b[0]['spc_x_cl'] == pytest.approx(sum(row['spc_x'] for row in b[:10]) / 10)
+    assert b[0]['spc_mr'] is None
+    assert [row['spc_baseline'] for row in rows] == [True] * 10 + [False] * 9 + [True] * 10 + [False] * (len(b) - 10)
