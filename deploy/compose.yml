@@ -9,7 +9,7 @@
 name: superset-spc-example  # not superset-spc: that is the dev environment's project (dev/compose.sh)
 
 x-superset: &superset
-  image: ${IMAGE:-superset-spc:7.0.0rc3-0.1.0}
+  image: ${IMAGE:-superset-spc:7.0.0rc3-0.4.0}
   environment:
     SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?set SUPERSET_SECRET_KEY}
     SUPERSET_DATABASE_URI: postgresql+psycopg2://superset:${POSTGRES_PASSWORD:-superset}@db:5432/superset

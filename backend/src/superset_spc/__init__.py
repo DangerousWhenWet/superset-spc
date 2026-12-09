@@ -9,7 +9,7 @@ Register them in superset_config.py:
 from superset_spc.operations import spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
 from superset_spc.overview import spc_overview
 
-__version__ = '0.2.0.dev0'
+__version__ = '0.4.0'
 
 OPERATIONS = [spc_xmr, spc_xbar_r, spc_xbar_s, spc_p, spc_overview]
 

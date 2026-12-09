@@ -121,8 +121,8 @@ The script `deploy/build.sh` starts from the official `apache/superset` image. I
 Build from a release tag. Then the frontend plugin and the backend package have the same version:
 
 ```bash
-git checkout v0.1.0
-deploy/build.sh                      # Makes the image superset-spc:7.0.0rc3-0.1.0.
+git checkout v0.4.0
+deploy/build.sh                      # Makes the image superset-spc:7.0.0rc3-0.4.0.
 ```
 
 To build on a different Superset release, set `SUPERSET_VERSION`. The frontend build can use up to 8 GB of memory.

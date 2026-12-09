@@ -4,7 +4,9 @@ All notable changes to superset-spc: the `superset-spc` Python package on PyPI (
 (frontend/), which are versioned together. While the version is 0.x, a minor release (0.2, 0.3, ...) may change
 options or chart settings.
 
-## Unreleased
+## 0.4.0 (2026-12-09)
+
+This release also contains the work of the 0.2.0 and 0.3.0 milestones; they were not released separately.
 
 - Events from annotation layers (#25): the XmR, X̄-R, X̄-S and p charts accept event and interval layers ("Annotations
   and Layers"), from native layers or Table charts. An event is a line before the first point at or after its time;
