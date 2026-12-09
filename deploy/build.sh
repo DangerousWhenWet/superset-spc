@@ -10,10 +10,20 @@
 #   SPC_CORE_DIR         optional spc-core checkout to install instead of spc-core from PyPI, e.g. to try unreleased
 #                        spc-core changes
 #   IMAGE                tag of the result (default superset-spc:<superset version>-<superset-spc version>)
+#   SPC_SKIP_MEMORY_CHECK=1  build even with less than 9 GiB of memory available
 #
 # The frontend build is memory hungry: Superset allows webpack an 8 GB heap. Stop other heavy containers (e.g. the dev
-# environment's superset-node-light) first on a machine with 16 GB or less.
+# environment's superset-node-light) first on a machine with 16 GB or less. The script refuses to start with less than
+# 9 GiB available: running out of memory makes Linux thrash, which can freeze the whole desktop.
 set -euo pipefail
+
+min_gib=9
+available_gib=$(awk '/^MemAvailable:/ {print int($2 / 1048576)}' /proc/meminfo)
+if [ "${SPC_SKIP_MEMORY_CHECK:-}" != 1 ] && [ "$available_gib" -lt "$min_gib" ]; then
+    echo "Only $available_gib GiB of memory is available, and the frontend build needs $min_gib GiB. Free memory" \
+         "first, for example: dev/compose.sh stop superset-node-light" >&2
+    exit 1
+fi
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SUPERSET_VERSION=${SUPERSET_VERSION:-7.0.0rc3}

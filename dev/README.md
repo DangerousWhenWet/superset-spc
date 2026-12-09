@@ -31,6 +31,20 @@ dev/check_frontend.sh                     # Lint, type-check and test the chart 
 dev/compose.sh down                       # Stop the environment. Add -v to also delete the database volumes.
 ```
 
+## Memory
+
+The frontend tools need a lot of memory: the webpack dev server up to 4 GB, the type check in
+`dev/check_frontend.sh` up to 4 GB more, and an image build (`deploy/build.sh`) up to 8 GB. If a computer runs out
+of memory, Linux can thrash: the desktop freezes, and only a hard reset helps. Thus:
+
+- The frontend container is limited to 8 GB (`mem_limit` in `compose-spc.yml`). If it needs more, a process in the
+  container is stopped, not the computer.
+- `dev/check_frontend.sh` does not start with less than 6 GiB available, and `deploy/build.sh` does not start with
+  less than 9 GiB. Set `SPC_SKIP_MEMORY_CHECK=1` to skip these checks.
+- Before an image build, stop the frontend container: `dev/compose.sh stop superset-node-light`.
+- On a computer with 16 GB of memory or less, a user-space OOM killer such as `earlyoom` is a good protection for the
+  whole system.
+
 ## How superset-spc is added
 
 `compose-spc.yml` adds these changes to the compose file of Superset:
