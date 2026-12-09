@@ -1,5 +1,5 @@
 import type { EChartsCoreOption } from 'echarts/core';
-import type { BarSeriesOption, LineSeriesOption } from 'echarts/charts';
+import type { BarSeriesOption, CustomSeriesOption, LineSeriesOption } from 'echarts/charts';
 import { t } from '@apache-superset/core/translation';
 import { SpcRow } from '../types';
 
@@ -97,6 +97,8 @@ export interface ChartOptionInput {
   warning?: string;
   /** Known values the limits use, for the limits summary. */
   known?: KnownValues;
+  /** The result column with the phase of each point: the chart marks where it changes. */
+  phaseKey?: string;
   width: number;
   height: number;
   display: ChartDisplay;
@@ -216,6 +218,79 @@ function pointStyle(row: SpcRow, panel: PanelSpec, excluded: boolean, palette: C
   };
 }
 
+/** The phase of a row as text, or undefined when it has none. */
+function phaseOf(row: SpcRow | undefined, key: string | undefined): string | undefined {
+  const value = key && row ? row[key] : undefined;
+  return value === null || value === undefined || value === '' ? undefined : String(value);
+}
+
+/**
+ * Where the phase changes: the index of the first point of each phase, with its name. The first phase starts at 0.
+ * Points without a phase continue the phase before them.
+ */
+export function phaseChanges(rows: SpcRow[], key: string | undefined): { index: number; name: string }[] {
+  if (!key) return [];
+  const changes: { index: number; name: string }[] = [];
+  rows.forEach((row, index) => {
+    const name = phaseOf(row, key);
+    if (name !== undefined && name !== changes[changes.length - 1]?.name) changes.push({ index, name });
+  });
+  return changes;
+}
+
+type CustomRenderParams = Parameters<NonNullable<CustomSeriesOption['renderItem']>>;
+
+/**
+ * A vertical line between the last point of a phase and the first point of the next, on each panel; on the upper panel
+ * the name of the phase above the plot, right of the line. The first phase gets its name at the left, without a line.
+ * A custom series, because a line on a category axis can only go through a point: this one goes to the left edge of
+ * the band of the phase's first point, and still follows the zoom.
+ */
+function phaseSeries(input: ChartOptionInput, axis: number): CustomSeriesOption | undefined {
+  const changes = phaseChanges(input.rows, input.phaseKey);
+  if (changes.length === 0) return undefined;
+  const labelled = axis === 0 && input.width >= COMPACT_WIDTH;
+  const color = input.palette.textSecondary;
+  return {
+    type: 'custom',
+    name: 'phase',
+    xAxisIndex: axis,
+    yAxisIndex: axis,
+    silent: true,
+    clip: false,
+    z: 1,
+    tooltip: { show: false },
+    encode: { x: 0 },
+    data: changes.map(({ index }) => [index]),
+    renderItem: (params: CustomRenderParams[0], api: CustomRenderParams[1]) => {
+      const index = Number(api.value(0));
+      const { name } = changes[params.dataIndex];
+      const grid = params.coordSys as unknown as { y: number; height: number };
+      const [center] = api.coord([index, 0]);
+      const band = (api.size?.([1, 0]) as number[] | undefined)?.[0] ?? 0;
+      const x = center - band / 2;
+      const children = [
+        ...(index > 0
+          ? [{
+              type: 'line' as const,
+              shape: { x1: x, y1: grid.y, x2: x, y2: grid.y + grid.height },
+              style: { stroke: color, lineWidth: 1 },
+            }]
+          : []),
+        ...(labelled
+          ? [{
+              type: 'text' as const,
+              x: x + 4,
+              y: grid.y - 2,
+              style: { text: name, fill: color, fontSize: 11, align: 'left' as const, verticalAlign: 'bottom' as const },
+            }]
+          : []),
+      ];
+      return { type: 'group', children };
+    },
+  };
+}
+
 function dataSeries(panel: PanelSpec, axis: number, input: ChartOptionInput, markExcluded: boolean): LineSeriesOption {
   const { palette, rows } = input;
   const ruleNumbers = input.display.showRuleNumbers === true && input.width >= COMPACT_WIDTH;
@@ -325,6 +400,8 @@ function tooltipFormatter(input: ChartOptionInput, showLower: boolean) {
       ({ column, name }) => `${name} ${escapeHtml(valueFormatter(input, upper)(num(row[column])))}`,
     );
     if (spec.length > 0) lines.push(spec.join(' · ') + unit);
+    const phase = phaseOf(row, input.phaseKey);
+    if (phase !== undefined) lines.push(`${t('Phase')}: ${escapeHtml(phase)}`);
     if (input.spec.showSize) lines.push(`${t('n')} = ${format(num(row.spc_n))}`);
     if (lower && showLower) {
       lines.push(`${escapeHtml(lower.name)}: ${value(lower, '', true)} (${t('UCL')} ${value(lower, '_ucl', true)})`);
@@ -555,7 +632,10 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
   // hidden 0-1 axes for the baseline bands come after the value axes, one per panel; the bands are listed after the
   // data series (z keeps them behind) because the zoom slider previews the first series on its axis
   const bandAxis = (index: number) => grids.length + index;
-  const series: (LineSeriesOption | BarSeriesOption)[] = [
+  const phases = [phaseSeries(input, 0), ...(lower ? [phaseSeries(input, 1)] : [])].filter(
+    (phase): phase is CustomSeriesOption => phase !== undefined,
+  );
+  const series: (LineSeriesOption | BarSeriesOption | CustomSeriesOption)[] = [
     dataSeries(spec.upper, 0, input, true),
     ...panelLines(spec.upper, 0, input, !compact),
     ...zoneLines(input),
@@ -623,6 +703,6 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
         : [{ type: 'slider', xAxisIndex: axes, height: LAYOUT.zoomHeight, bottom: 6, textStyle: { color: palette.textSecondary } }]),
     ],
     title: titles(input, summary),
-    series,
+    series: [...series, ...phases],
   };
 }

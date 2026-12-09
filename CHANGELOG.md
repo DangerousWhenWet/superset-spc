@@ -6,6 +6,9 @@ options or chart settings.
 
 ## Unreleased
 
+- Phases (#23): "Phase column" in the Limits section (XmR, X̄-R, X̄-S, p). The chart draws a line between the points
+  where the value changes, with the new value above the plot, and the tooltip shows the phase. A subgroup gets the
+  largest value of its rows. Backend option `phase` (the column is copied to the result).
 - Spec limits and target from columns (#22): the Specification section (XmR, X̄-R, X̄-S, p) has LSL, USL and target,
   typed or from columns. A column gives each point the spec of its time; the lines step where the spec changed. The
   tooltip shows the spec of the point. The spec limits are no longer in the Display section, and the query reads them.

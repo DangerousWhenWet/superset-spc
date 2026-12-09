@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 // echarts' `use` registers chart components; renamed so it is not mistaken for a React hook
 import { type ECElementEvent, EChartsType, init, use as registerEchartsComponents } from 'echarts/core';
-import { BarChart, LineChart } from 'echarts/charts';
+import { BarChart, CustomChart, LineChart } from 'echarts/charts';
 import {
   DataZoomComponent,
   GridComponent,
@@ -13,6 +13,7 @@ import { SpcChartProps } from '../types';
 
 registerEchartsComponents([
   BarChart,
+  CustomChart,
   LineChart,
   GridComponent,
   TooltipComponent,

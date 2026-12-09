@@ -46,6 +46,7 @@ export default function buildQuery(formData: SpcXmrFormData) {
         xColumn,
         valueColumn,
         ...flagColumns(formData),
+        formData.phase_column,
         ...Object.values(specColumns(formData)),
         ...tooltip,
         ...titleColumns(formData),

@@ -410,3 +410,13 @@ def test_xbar_r_spec_with_the_std_stat_gives_pp_from_postgres(client):
     overall = rings['diameter'].std(ddof=1)
     mean = rings['diameter'].mean()
     assert result['data'][0]['spc_ppk'] == pytest.approx(min(74.05 - mean, mean - 73.95) / (3 * overall))
+
+
+def test_phase_from_a_sql_case_is_copied_to_the_result(client, dataset_id):
+    revision = {'sqlExpression': "CASE WHEN batch < 20 THEN 'Rev A' ELSE 'Rev B' END", 'label': 'revision',
+                'expressionType': 'SQL'}
+    result = chart_data(client, dataset_id, columns=('batch', 'viscosity', revision), value='viscosity', x='batch',
+                        phase='revision')
+    assert result['colnames'][:3] == ['batch', 'revision', 'spc_x']
+    phases = [row['revision'] for row in result['data']]
+    assert phases == ['Rev A'] * 19 + ['Rev B'] * (len(phases) - 19)

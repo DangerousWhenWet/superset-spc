@@ -88,6 +88,25 @@ function knownValueRows(known: KnownValues): ControlSetItem[][] {
   ]];
 }
 
+/** The phase column: the state of the process for each row; the chart marks where it changes. */
+function phaseRow(words: PointWords): ControlSetItem[] {
+  const subgroupNote = words.flagNote ? t(' A subgroup gets the largest value of its rows.') : '';
+  return [
+    {
+      name: 'phase_column',
+      config: optionalColumn(
+        t('Phase column'),
+        t(
+          'Optional. A column with the state of the process for each row, for example the product revision, from a ' +
+            "SQL CASE (CASE WHEN serial < 50 THEN 'Rev A' ELSE 'Rev B' END) or a join with a table of changes. " +
+            'The chart draws a labelled line where the value changes.',
+        ) + subgroupNote,
+        () => true,
+      ),
+    },
+  ];
+}
+
 /** The Limits section: which points set the limits, exclusions, and known values. */
 export function limitsSection(words: PointWords, known: KnownValues, extraRows: ControlSetItem[][] = []): ControlPanelSectionConfig {
   const flagNote = words.flagNote ? ` ${words.flagNote}` : '';
@@ -205,6 +224,7 @@ export function limitsSection(words: PointWords, known: KnownValues, extraRows: 
       ],
       ...knownValueRows(known),
       ...extraRows,
+      ...(known === 'columns' ? [] : [phaseRow(words)]),
     ],
   };
 }

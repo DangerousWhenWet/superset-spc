@@ -4,6 +4,7 @@ import buildControlChartOption, {
   ChartPalette,
   ChartSpec,
   COMPACT_WIDTH,
+  phaseChanges,
 } from '../../src/shared/controlChartOption';
 import { SpcRow } from '../../src/types';
 
@@ -339,4 +340,32 @@ test('the right margin fits the longest end label', () => {
   const long = buildWith({ rows: rows.map(r => ({ ...r, spc_lsl: 1234567.25 })) }).grid[0].right; // "LSL 1234567.25"
   expect(long).toBeGreaterThan(short);
   expect(short).toBeLessThan(96);
+});
+
+test('phases: where the phase changes, a line at the left edge of the band of the first point of the new phase', () => {
+  const phased = rows.map((r, index) => ({ ...r, revision: index < 2 ? 'Rev A' : index === 3 ? null : 'Rev B' }));
+  expect(phaseChanges(phased, 'revision')).toEqual([
+    { index: 0, name: 'Rev A' },
+    { index: 2, name: 'Rev B' },
+  ]);
+  expect(phaseChanges(phased, undefined)).toEqual([]);
+  const option = buildWith({ rows: phased, phaseKey: 'revision' });
+  const phases = option.series.filter(s => (s as { type?: string }).type === 'custom');
+  expect(phases.map(s => [s.xAxisIndex, s.data])).toEqual([
+    [0, [[0], [2]]],
+    [1, [[0], [2]]],
+  ]);
+  const render = (phases[0] as unknown as { renderItem: (params: unknown, api: unknown) => { children: unknown[] } })
+    .renderItem;
+  const api = { value: () => 2, coord: ([index]: number[]) => [100 + index * 20, 0], size: () => [20, 0] };
+  const { children } = render({ dataIndex: 1, coordSys: { y: 40, height: 200 } }, api);
+  expect(children).toEqual([
+    expect.objectContaining({ type: 'line', shape: { x1: 130, y1: 40, x2: 130, y2: 240 } }),
+    expect.objectContaining({ type: 'text', x: 134, style: expect.objectContaining({ text: 'Rev B' }) }),
+  ]);
+  // the first phase gets its name, no line
+  const first = render({ dataIndex: 0, coordSys: { y: 40, height: 200 } }, { ...api, value: () => 0 });
+  expect(first.children).toEqual([expect.objectContaining({ type: 'text', style: expect.objectContaining({ text: 'Rev A' }) })]);
+  expect(option.tooltip.formatter([{ dataIndex: 4 }])).toContain('Phase: Rev B');
+  expect(build().series.some(s => (s as { type?: string }).type === 'custom')).toBe(false);
 });

@@ -109,3 +109,13 @@ test('spec: a spec column per subgroup (the narrower limits), and the standard d
   expect(operation({ target: 74 }).options.stats).toEqual(STATS);
   expect(query({ target_column: 'nominal' }).metrics).toHaveLength(5);
 });
+
+test('phase: the largest value of each subgroup', () => {
+  expect(query({ phase_column: 'revision' }).metrics).toEqual(
+    expect.arrayContaining([
+      { expressionType: 'SIMPLE', column: { column_name: 'revision' }, aggregate: 'MAX', label: '__spc_phase' },
+    ]),
+  );
+  expect(operation({ phase_column: 'revision' }).options.phase).toBe('__spc_phase');
+  expect(operation().options).not.toHaveProperty('phase');
+});

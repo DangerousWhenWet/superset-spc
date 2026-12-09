@@ -7,7 +7,7 @@ import {
   uniqueColumns,
   uniqueMetrics,
 } from '../shared/options';
-import { aggregateMetrics, specMetrics, subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
+import { aggregateMetrics, phaseMetrics, specMetrics, subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
 import { tooltipMetrics } from '../shared/tooltip';
 import { titleMetrics } from '../shared/axisTitle';
 import {
@@ -63,6 +63,7 @@ export default function buildQuery(formData: SpcXbarSFormData) {
         ? uniqueMetrics([
             ...statsMetrics(valueColumn),
             ...specMetrics(formData),
+            ...phaseMetrics(formData),
             ...(subgroup ? [...tooltipMetrics(subgroupTooltipFields(formData, subgroup)), ...titleMetrics(formData)] : []),
           ])
         : [],
