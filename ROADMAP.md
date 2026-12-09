@@ -1,8 +1,9 @@
 # Roadmap
 
-Possible next steps after release 0.1.0. The list is not a commitment, and the items have no fixed order. Items that
-need changes to the calculations also need changes to [spc-core](https://github.com/DangerousWhenWet/spc). Refer to
-its [ROADMAP.md](https://github.com/DangerousWhenWet/spc/blob/main/ROADMAP.md).
+Possible next steps after release 0.1.0. [docs/qol-plan.md](docs/qol-plan.md) has the detailed plan for the usability
+features. The list is not a commitment, and the items have no fixed order. Items that need changes to the calculations
+also need changes to [spc-core](https://github.com/DangerousWhenWet/spc). Refer to its
+[ROADMAP.md](https://github.com/DangerousWhenWet/spc/blob/main/ROADMAP.md).
 
 ## Charts
 
