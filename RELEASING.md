@@ -5,9 +5,9 @@ repo. The frontend plugin is not published anywhere (it is compiled into Superse
 it shares the release version: `frontend/package.json` is set at each release only, since changing it means
 regenerating the lockfile of every Superset checkout it is built into.
 
-Between releases, main carries a development version: the next patch's (`0.1.1.dev0` after 0.1.0), or the next
-minor's (`0.2.0.dev0`) once main has a new feature or a change that breaks the API. It sorts after the last release and before the
-next, so nothing built from main is mistaken for a release; deploy/build.sh then uses the backend from the checkout
+Between releases, main carries a development version: the next patch's (`0.1.1.dev0` after 0.1.0), or the next minor's
+(`0.2.0.dev0`) once main has a new feature or a change that breaks the API. It sorts after the last release and before
+the next, so nothing built from main is mistaken for a release; deploy/build.sh then uses the backend from the checkout
 instead of PyPI.
 
 Release [spc-core](https://github.com/DangerousWhenWet/spc/blob/main/RELEASING.md) first when this release needs a
