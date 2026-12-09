@@ -43,6 +43,8 @@ All charts can do these tasks:
 - Mark process changes, for example product revisions: a phase column (for example a SQL CASE) gives the state of
   the process for each row, and the chart draws a labelled line where it changes. Optionally, each phase gets its
   own limits, so new limits do not change the past.
+- Show events and intervals (tool changes, maintenance) from Superset annotation layers: a native layer, or a Table
+  chart of events.
 - Draw the spec limits and a target, as typed values or from columns. A column gives each point the spec of its time,
   so a spec change does not change the past. With a spec limit, the XmR, X̄-R and X̄-S charts show Cp, Cpk, Pp and
   Ppk in the line above the chart, and a warning if the points of the limits have signals.

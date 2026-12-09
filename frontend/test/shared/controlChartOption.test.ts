@@ -381,3 +381,34 @@ test('limits for each phase: the limits summary gives the limits of the last pha
   phased[4].spc_baseline = false;
   expect(summary(true)).toMatch(/limits of phase Rev B from batch 3–4 \(2 points\)$/);
 });
+
+test('events: a line on each panel before the event point, intervals shaded, and the tooltip names them', () => {
+  const events = [
+    { layer: 'Tools', title: 'New insert', descriptions: [], interval: false, start: 2, end: 2, lineType: 'dashed' as const, width: 1, opacity: 1, showLabel: true },
+    { layer: 'Maintenance', title: 'Spindle', descriptions: ['check'], interval: true, start: 3, end: 4, lineType: 'solid' as const, width: 1, opacity: 0.2, showLabel: true, color: '#f00' },
+  ];
+  const option = buildWith({ events });
+  const series = option.series.filter(s => s.name === 'events');
+  expect(series.map(s => [s.xAxisIndex, s.data])).toEqual([
+    [0, [[2, 2], [3, 4]]],
+    [1, [[2, 2], [3, 4]]],
+  ]);
+  const render = (series[0] as unknown as { renderItem: (params: unknown, api: unknown) => { children: unknown[] } })
+    .renderItem;
+  const api = {
+    value: (dimension: number) => [[2, 2], [3, 4]][0][dimension],
+    coord: ([index]: number[]) => [100 + index * 20, 0],
+    size: () => [20, 0],
+  };
+  expect(render({ dataIndex: 0, coordSys: { y: 40, height: 200 } }, api).children).toEqual([
+    expect.objectContaining({ type: 'line', shape: { x1: 130, y1: 40, x2: 130, y2: 240 } }),
+    expect.objectContaining({ type: 'text', style: expect.objectContaining({ text: 'New insert' }) }),
+  ]);
+  const intervalApi = { ...api, value: (dimension: number) => [3, 4][dimension] };
+  expect(render({ dataIndex: 1, coordSys: { y: 40, height: 200 } }, intervalApi).children[0]).toEqual(
+    expect.objectContaining({ type: 'rect', shape: { x: 150, y: 40, width: 40, height: 200 }, style: { fill: '#f00', opacity: 0.2 } }),
+  );
+  expect(option.tooltip.formatter([{ dataIndex: 2 }])).toContain('Tools: New insert');
+  expect(option.tooltip.formatter([{ dataIndex: 4 }])).toContain('Maintenance: Spindle – check');
+  expect(option.tooltip.formatter([{ dataIndex: 1 }])).not.toContain('Tools');
+});

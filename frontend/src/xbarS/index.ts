@@ -1,5 +1,5 @@
 import { t } from '@apache-superset/core/translation';
-import { Behavior, ChartMetadata, ChartPlugin } from '@superset-ui/core';
+import { AnnotationType, Behavior, ChartMetadata, ChartPlugin } from '@superset-ui/core';
 import buildQuery from './buildQuery';
 import controlPanel from './controlPanel';
 import transformProps from './transformProps';
@@ -9,6 +9,7 @@ import thumbnailDark from '../images/xbar-s-dark.png';
 
 const metadata = new ChartMetadata({
   behaviors: [Behavior.DrillToDetail],
+  supportedAnnotationTypes: [AnnotationType.Event, AnnotationType.Interval],
   category: t('Evolution'),
   description: t(
     'Averages and standard deviations (X̄-S) control chart for measurements taken in subgroups, such as parts per ' +

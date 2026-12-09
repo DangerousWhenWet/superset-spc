@@ -2,6 +2,7 @@ import type { EChartsCoreOption } from 'echarts/core';
 import type { BarSeriesOption, CustomSeriesOption, LineSeriesOption } from 'echarts/charts';
 import { t } from '@apache-superset/core/translation';
 import { SpcRow } from '../types';
+import { eventText, SpcEvent } from './annotations';
 
 /** Colors for the chart, taken from the Superset theme so light and dark mode both work. */
 export interface ChartPalette {
@@ -101,6 +102,8 @@ export interface ChartOptionInput {
   phaseKey?: string;
   /** Limits for each phase: the limits summary gives those of the last phase. */
   phaseLimits?: boolean;
+  /** Events and intervals from annotation layers, placed on the points. */
+  events?: SpcEvent[];
   width: number;
   height: number;
   display: ChartDisplay;
@@ -293,6 +296,64 @@ function phaseSeries(input: ChartOptionInput, axis: number): CustomSeriesOption 
   };
 }
 
+/**
+ * The events and intervals of the annotation layers, on each panel: an event is a line before the first point at or
+ * after its time; an interval shades the bands of its points. On the upper panel each gets its title at the top of
+ * the plot, right of the line or the left edge of the interval. A custom series, as for the phases.
+ */
+function eventSeries(input: ChartOptionInput, axis: number): CustomSeriesOption | undefined {
+  const events = input.events ?? [];
+  if (events.length === 0) return undefined;
+  const labelled = axis === 0 && input.width >= COMPACT_WIDTH;
+  const { textSecondary } = input.palette;
+  return {
+    type: 'custom',
+    name: 'events',
+    xAxisIndex: axis,
+    yAxisIndex: axis,
+    silent: true,
+    clip: true,
+    z: 1,
+    tooltip: { show: false },
+    encode: { x: [0, 1] },
+    data: events.map(({ start, end }) => [start, end]),
+    renderItem: (params: CustomRenderParams[0], api: CustomRenderParams[1]) => {
+      const event = events[params.dataIndex];
+      const grid = params.coordSys as unknown as { y: number; height: number };
+      const band = (api.size?.([1, 0]) as number[] | undefined)?.[0] ?? 0;
+      const left = api.coord([Number(api.value(0)), 0])[0] - band / 2;
+      const right = api.coord([Number(api.value(1)), 0])[0] + band / 2;
+      const color = event.color ?? textSecondary;
+      const mark = event.interval
+        ? {
+            type: 'rect' as const,
+            shape: { x: left, y: grid.y, width: right - left, height: grid.height },
+            style: { fill: color, opacity: event.opacity },
+          }
+        : {
+            type: 'line' as const,
+            shape: { x1: left, y1: grid.y, x2: left, y2: grid.y + grid.height },
+            style: { stroke: color, lineWidth: event.width, lineDash: event.lineType, opacity: event.opacity },
+          };
+      const label = event.title || event.layer;
+      return {
+        type: 'group',
+        children: [
+          mark,
+          ...(labelled && event.showLabel
+            ? [{
+                type: 'text' as const,
+                x: left + 4,
+                y: grid.y + 2,
+                style: { text: label, fill: color, fontSize: 10, align: 'left' as const, verticalAlign: 'top' as const },
+              }]
+            : []),
+        ],
+      };
+    },
+  };
+}
+
 function dataSeries(panel: PanelSpec, axis: number, input: ChartOptionInput, markExcluded: boolean): LineSeriesOption {
   const { palette, rows } = input;
   const ruleNumbers = input.display.showRuleNumbers === true && input.width >= COMPACT_WIDTH;
@@ -404,6 +465,9 @@ function tooltipFormatter(input: ChartOptionInput, showLower: boolean) {
     if (spec.length > 0) lines.push(spec.join(' · ') + unit);
     const phase = phaseOf(row, input.phaseKey);
     if (phase !== undefined) lines.push(`${t('Phase')}: ${escapeHtml(phase)}`);
+    (input.events ?? [])
+      .filter(event => (event.interval ? event.start <= index && index <= event.end : event.start === index))
+      .forEach(event => lines.push(escapeHtml(eventText(event))));
     if (input.spec.showSize) lines.push(`${t('n')} = ${format(num(row.spc_n))}`);
     if (lower && showLower) {
       lines.push(`${escapeHtml(lower.name)}: ${value(lower, '', true)} (${t('UCL')} ${value(lower, '_ucl', true)})`);
@@ -649,7 +713,11 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
   // hidden 0-1 axes for the baseline bands come after the value axes, one per panel; the bands are listed after the
   // data series (z keeps them behind) because the zoom slider previews the first series on its axis
   const bandAxis = (index: number) => grids.length + index;
-  const phases = [phaseSeries(input, 0), ...(lower ? [phaseSeries(input, 1)] : [])].filter(
+  const phases = [
+    phaseSeries(input, 0),
+    eventSeries(input, 0),
+    ...(lower ? [phaseSeries(input, 1), eventSeries(input, 1)] : []),
+  ].filter(
     (phase): phase is CustomSeriesOption => phase !== undefined,
   );
   const series: (LineSeriesOption | BarSeriesOption | CustomSeriesOption)[] = [

@@ -1,5 +1,5 @@
 import { t } from '@apache-superset/core/translation';
-import { ControlPanelConfig, sharedControls } from '@superset-ui/chart-controls';
+import { ControlPanelConfig, sections, sharedControls } from '@superset-ui/chart-controls';
 import { axesSection, displaySection, limitsSection, signalsSection, specSection } from '../shared/controls';
 import { SUBGROUP_CONTROL_OVERRIDES, SUBGROUP_WORDS, subgroupQuerySection } from '../shared/subgroup';
 import { tooltipSection } from '../shared/tooltip';
@@ -47,6 +47,7 @@ const config: ControlPanelConfig = {
     ]),
     signalsSection({ prefix: 'xbar', name: 'X̄' }, { prefix: 'r', name: t('range') }),
     specSection(true),
+    sections.annotationsAndLayersControls,
     axesSection({ name: t('Range') }),
     displaySection({ control: 'show_r', name: t('range'), upperName: t('Averages') }),
   ],

@@ -1,6 +1,7 @@
 import { GenericDataType } from '@apache-superset/core/common';
 import { t } from '@apache-superset/core/translation';
 import {
+  AnnotationData,
   ChartProps,
   createSmartDateDetailedFormatter,
   getColumnLabel,
@@ -12,6 +13,7 @@ import buildControlChartOption, { ChartPalette, ChartSpec, format, TooltipDetail
 import { titleFromRows } from './axisTitle';
 import { drillFilters } from './drill';
 import { flagColumns, parseNumber, phaseKey } from './options';
+import { placeEvents } from './annotations';
 import { LIST_SEPARATOR, MAX_LISTED, TooltipField, tooltipFields } from './tooltip';
 
 /** Display controls as transformProps receives them (camelCased; absent on charts saved before a control existed). */
@@ -165,6 +167,12 @@ export function controlChartProps(
       known: knownValues(rawFormData),
       phaseKey: phaseKey(rawFormData, Boolean(spec.subgroups)),
       phaseLimits: Boolean(rawFormData.phase_limits && rawFormData.phase_column),
+      events: placeEvents(
+        rawFormData.annotation_layers,
+        (query as { annotation_data?: AnnotationData }).annotation_data,
+        rows,
+        xLabel,
+      ),
       width,
       height,
       display: {
