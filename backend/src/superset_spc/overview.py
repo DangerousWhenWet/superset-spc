@@ -8,6 +8,7 @@ from typing import Dict, Iterable, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from spc_core.capability import capability_indices
 from spc_core.charts import xmr
 from superset_spc.common import PREFIX, apply_chart, fail, numeric, require_columns, validate_shared
 from superset_spc.common import rules as validate_rules
@@ -54,13 +55,13 @@ def _positive_int(option: str, value: object, minimum: int) -> int:
 
 def _cpk(center: float, sigma: float, lsl: Optional[float], usl: Optional[float]) -> float:
     '''
-    Cpk = min(USL - center, center - LSL) / 3 sigma-hat, with the sides that have a limit; NaN without limits or
-    without a spec limit.
+    Cpk (spc-core's capability_indices) with the sides that have a spec limit; NaN without control limits, without a
+    spec limit, or with spec limits in the wrong order.
     '''
-    sides = [*([usl - center] if usl is not None else []), *([center - lsl] if lsl is not None else [])]
-    if not sides or not np.isfinite(sigma) or sigma <= 0:
+    try:
+        return capability_indices(center, sigma, lsl, usl).k
+    except ValueError:
         return np.nan
-    return min(sides) / (3 * sigma)
 
 
 def _rule_labels(window: pd.DataFrame, x_rules: Iterable[int], mr_rules: Iterable[int]) -> str:

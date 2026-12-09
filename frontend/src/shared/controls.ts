@@ -317,12 +317,57 @@ export function axesSection(lower?: { name: string }, percent = false): ControlP
   return { label: t('Axes'), expanded: false, controlSetRows: rows };
 }
 
-/** The Display section (render only): lower panel toggle and height share, shading, zones, specification limits. */
+/**
+ * The Specification section: spec limits and target, typed or from columns. With a spec limit, the limits summary of a
+ * variables chart shows the capability (`capability`); the p chart only draws the lines.
+ */
+export function specSection(capability: boolean): ControlPanelSectionConfig {
+  const limitDescription =
+    t(
+      'Optional. Specification limits express what the customer requires; they are not control limits and play no ' +
+        'part in the signals.',
+    ) + (capability ? '' : t(' A proportion: 0.05 is 5%.'));
+  const capabilityNote = capability
+    ? t(' With a spec limit, the limits summary shows Cp, Cpk, Pp and Ppk, from the spec limits of the latest point.')
+    : '';
+  const columnDescription = (name: string) =>
+    t(
+      'Optional. A column with the %s of each row, as it was when the unit was made: a change of the spec does not ' +
+        'change the past. It replaces the typed value; the typed value fills the rows where the column is empty.',
+      name,
+    );
+  return {
+    label: t('Specification'),
+    expanded: false,
+    description: t('Spec limits and target, typed or from columns. Leave empty to draw none.') + capabilityNote,
+    controlSetRows: [
+      [
+        numberControl('lsl', t('Lower specification limit (LSL)'), limitDescription),
+        numberControl('usl', t('Upper specification limit (USL)'), limitDescription),
+      ],
+      [
+        numberControl(
+          'target',
+          t('Target'),
+          t('Optional. The nominal value of the design, for example 2.50 in "2.50 ± 0.05". Drawn as a line.'),
+        ),
+      ],
+      [
+        { name: 'lsl_column', config: optionalColumn(t('LSL column'), columnDescription(t('LSL')), () => true) },
+        { name: 'usl_column', config: optionalColumn(t('USL column'), columnDescription(t('USL')), () => true) },
+      ],
+      [
+        {
+          name: 'target_column',
+          config: optionalColumn(t('Target column'), columnDescription(t('target')), () => true),
+        },
+      ],
+    ],
+  };
+}
+
+/** The Display section (render only): lower panel toggle and height share, shading, zones, rule numbers, summary. */
 export function displaySection(lower?: { control: string; name: string; upperName: string }): ControlPanelSectionConfig {
-  const specDescription = t(
-    'Optional. Specification limits express what the customer requires; they are not control limits and play no ' +
-      'part in the signals.',
-  );
   return {
     label: t('Display'),
     expanded: false,
@@ -406,10 +451,6 @@ export function displaySection(lower?: { control: string; name: string; upperNam
             ),
           },
         },
-      ],
-      [
-        numberControl('lsl', t('Lower specification limit (LSL)'), specDescription, { renderTrigger: true }),
-        numberControl('usl', t('Upper specification limit (USL)'), specDescription, { renderTrigger: true }),
       ],
     ],
   };

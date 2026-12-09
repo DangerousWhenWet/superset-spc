@@ -8,5 +8,6 @@
 
 `dev/load_datasets.py` loads these files into the dev database. It also makes the table `measurements`: 50
 synthetic measurements of the same 500 units, one row per measured value, with spec limits and a `trial` flag for the
-first 100 units. Some measurements have a shift, an outlier or a drift near the end. It is the demo and test data of
-the SPC Overview chart.
+first 100 units. Some measurements have a shift, an outlier or a drift near the end. The spec limits of the width
+measurements are tightened from unit 300 on (a spec revision). It is the demo and test data of the SPC Overview chart
+and of the spec limits from columns.

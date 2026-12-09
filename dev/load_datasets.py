@@ -15,7 +15,7 @@ import random
 import shlex
 import subprocess
 import sys
-from typing import Callable, NamedTuple, Optional, Union
+from typing import Callable, NamedTuple, Optional, Tuple, Union
 
 sys.path.insert(0, str(pl.Path(__file__).parent))
 from superset_api import SupersetClient  # noqa: E402  pylint: disable=wrong-import-position
@@ -41,10 +41,21 @@ KINDS = {  # measurement kind: mean, standard deviation, spec limits in standard
     'gap': (1.20, 0.030, None),
 }
 SHIFTED, OUTLIER, TREND = {3, 17, 29}, 8, 41
+#: a spec revision: from this unit on, the width spec limits are at +/- 3.5 sd (before: 4.0)
+REVISION_UNIT, REVISED_WIDTH_SPEC = 300, (-3.5, 3.5)
 
 
 def _limit(mean: float, sd: float, multiple: Optional[float]) -> str:
     return '' if multiple is None else f'{mean + multiple * sd:.4f}'
+
+
+def _spec_limits(kind: str, unit: int) -> Tuple[str, str]:
+    '''(LSL, USL) of a unit, as CSV text (empty: no limit): the spec of its kind, revised for width from REVISION_UNIT.'''
+    mean, sd, spec = KINDS[kind]
+    if kind == 'width' and unit >= REVISION_UNIT:
+        spec = REVISED_WIDTH_SPEC
+    low, high = spec or (None, None)
+    return _limit(mean, sd, low), _limit(mean, sd, high)
 
 
 def measurements_csv(units: int = 500) -> str:
@@ -52,16 +63,16 @@ def measurements_csv(units: int = 500) -> str:
     50 measurements (5 kinds at 10 reference points) of the same units, one row per measured value, as a test stand
     writes them. Measurements 3, 17 and 29 (by position) shift by 2 sd for the last 15 units, 8 has one outlier near
     the end, and 41 drifts over the last 20. The first 100 units are the trial. Flatness has only an upper spec limit,
-    gap has none.
+    gap has none. The width spec is tightened from unit 300 on (a spec revision).
     '''
     rng = random.Random(42)
     start = dt.datetime(2026, 1, 1)
     lines = ['measurement,serial,measured_at,value,lsl,usl,trial']
     names = [(kind, refpoint) for kind in KINDS for refpoint in 'ABCDEFGHIJ']
     for index, (kind, refpoint) in enumerate(names):
-        mean, sd, spec = KINDS[kind]
-        lsl, usl = (_limit(mean, sd, multiple) for multiple in (spec or (None, None)))
+        mean, sd, _ = KINDS[kind]
         for unit in range(units):
+            lsl, usl = _spec_limits(kind, unit)
             value = rng.gauss(mean, sd)
             if index in SHIFTED and unit >= units - 15:
                 value += 2 * sd

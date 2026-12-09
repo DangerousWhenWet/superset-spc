@@ -6,6 +6,14 @@ options or chart settings.
 
 ## Unreleased
 
+- Spec limits and target from columns (#22): the Specification section (XmR, X̄-R, X̄-S, p) has LSL, USL and target,
+  typed or from columns. A column gives each point the spec of its time; the lines step where the spec changed. The
+  tooltip shows the spec of the point. The spec limits are no longer in the Display section, and the query reads them.
+- Capability: with a spec limit, the limits summary of the XmR, X̄-R and X̄-S charts shows Cp, Cpk, Pp and Ppk (from
+  the latest point's spec limits), and a warning if the points of the limits have signals. Backend option `spec`,
+  output columns `spc_lsl`, `spc_usl`, `spc_target`, `spc_cp`, `spc_cpk`, `spc_pp`, `spc_ppk`,
+  `spc_capability_signals`. Needs spc-core 0.1.1 (`spc_core.capability`); the SPC Overview's Cpk uses it too.
+- End labels of lines close together (for example the center line and the target) no longer overlap.
 - Scheduled reports: checked with a Superset report worker (chart and dashboard images, CSV). The SPC Overview chart
   no longer covers its title in a dashboard report. User guide section "Send the charts by email". The dev
   environment has an optional `reports` profile with a worker, a scheduler and a mail sink (`dev/README.md`).

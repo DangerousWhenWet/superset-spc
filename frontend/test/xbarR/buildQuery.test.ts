@@ -93,3 +93,19 @@ test('a Y-axis title column adds its MIN and MAX per subgroup, copied to the res
   ]);
   expect(operation({ y_axis_title_column: 'measurement' }).options.details).toEqual(['__title_min', '__title_max']);
 });
+
+test('spec: a spec column per subgroup (the narrower limits), and the standard deviation for Pp and Ppk', () => {
+  const { metrics } = query({ lsl_column: 'lsl', usl: 74.05 });
+  expect(metrics).toEqual(
+    expect.arrayContaining([
+      { expressionType: 'SIMPLE', column: { column_name: 'diameter' }, aggregate: 'STDDEV_SAMP', label: '__spc_std' },
+      { expressionType: 'SIMPLE', column: { column_name: 'lsl' }, aggregate: 'MAX', label: '__spc_lsl' },
+    ]),
+  );
+  const { options } = operation({ lsl_column: 'lsl', usl: 74.05 });
+  expect(options.stats).toEqual({ ...STATS, std: '__spc_std' });
+  expect(options.spec).toEqual({ lsl_column: '__spc_lsl', usl: 74.05 });
+  // a target alone gives no capability, so no standard deviation
+  expect(operation({ target: 74 }).options.stats).toEqual(STATS);
+  expect(query({ target_column: 'nominal' }).metrics).toHaveLength(5);
+});

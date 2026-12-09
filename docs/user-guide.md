@@ -175,8 +175,8 @@ One control chart must show one measurement only. Limits from different measurem
 The chart now always shows one measurement. If a chart shows more than one measurement, it shows a warning above the
 plot.
 
-The control charts take the specification limits as typed values (LSL and USL in the Display section). For spec limits
-from columns, use the SPC Overview chart. Spec limits from columns on the control charts are planned.
+For the spec limits of each unit, set "LSL column" to `lsl` and "USL column" to `usl` in the Specification section.
+The chart then draws the spec limits and shows the capability in the limits summary.
 
 ### All measurements in an overview
 
@@ -189,30 +189,55 @@ Click a row of the overview: the XmR chart then shows that measurement. Click th
 The row limit of the overview applies to all measurements together (default: 50,000 rows). If the data has more rows,
 increase the row limit, or filter the data to a shorter time.
 
+## Specification limits and target
+
+The Specification section of the XmR, X̄-R, X̄-S and p charts sets the spec limits (LSL, USL) and the target. Each is
+optional: leave it empty to draw no line. One spec limit only is permitted, for example a maximum flatness.
+
+- A typed value applies to all points.
+- A column gives each point its own value: the spec of the time when the unit was made. If the spec changes, the
+  line steps, and the old points keep the old spec. A typed value fills the points where the column is empty.
+- On the X̄-R, X̄-S and p charts, a column gives the value of each subgroup. If the spec changes within a subgroup, the
+  subgroup gets the narrower spec limits.
+- The target is the nominal value of the design, for example 2.50 in "2.50 ± 0.05". It is often the middle of the
+  spec limits, but not always.
+
+Spec limits are not control limits. They have no effect on the signals.
+
 ## Capability
 
 Capability compares the specification limits with the variation of the process. The values are valid only if the
 process is stable: no signals in the points that the limits come from. For an unstable process, the values do not
 predict the future output.
 
-| Index | Formula                                  | Meaning                                                              |
-|-------|------------------------------------------|----------------------------------------------------------------------|
-| Cp    | (USL − LSL) / 6σ̂                         | What the process can do if it is centered.                           |
-| Cpk   | min(USL − mean, mean − LSL) / 3σ̂         | What the process does, with its real center.                         |
-| Pp    | (USL − LSL) / 6s                         | As Cp, with the standard deviation of all points.                    |
-| Ppk   | min(USL − mean, mean − LSL) / 3s         | As Cpk, with the standard deviation of all points.                   |
+| Index | Formula                              | Meaning                                                                  |
+|-------|--------------------------------------|--------------------------------------------------------------------------|
+| Cp    | (USL − LSL) / 6σ̂                     | What the process can do if it is centered.                               |
+| Cpk   | min(USL − CL, CL − LSL) / 3σ̂         | What the process does, with its real center.                             |
+| Pp    | (USL − LSL) / 6s                     | As Cp, with the standard deviation of all points.                        |
+| Ppk   | min(USL − x̄, x̄ − LSL) / 3s           | As Cpk, with the mean and the standard deviation of all points.          |
 
-σ̂ is the short-term sigma of the control chart: it comes from the moving ranges, the ranges or the standard deviations
-of the subgroups. s is the standard deviation of all points, and includes the changes between subgroups. If Ppk is
-much smaller than Cpk, the process average moves.
+CL and σ̂ are the center line and the short-term sigma of the control chart: σ̂ comes from the moving ranges, the
+ranges or the standard deviations of the subgroups. Thus the limit settings (baseline, known values) apply to Cp and
+Cpk. x̄ and s are the mean and the standard deviation of all the measured values of the chart, and include the changes
+between subgroups. If Ppk is much smaller than Cpk, the process average moves.
 
-With only one specification limit, use the side that has a limit: (USL − mean) / 3σ̂ or (mean − LSL) / 3σ̂.
+With only one specification limit, only the side that has a limit is calculated: Cpk = (USL − CL) / 3σ̂ or
+(CL − LSL) / 3σ̂, and Ppk the same with x̄ and s. Cp and Pp are not calculated.
 
 Many customers require Cpk of 1.33 or more. A value of 1 means that the process just fits in the specification. The
 values assume that the data has an approximately normal distribution.
 
-The SPC Overview chart shows Cpk. It uses the latest spec limits of each measurement and σ̂ of its XmR chart. The
-other values, and capability on the control charts, are planned.
+The XmR, X̄-R and X̄-S charts show Cp, Cpk, Pp and Ppk in the limits summary when a spec limit is set, for example:
+
+```
+X 10.0018 [9.94215, 10.0614]   mR 0.0224273 [0, 0.0732594]   σ̂ 0.0198757   Cp 1.17  Cpk 1.14  Pp 1.16  Ppk 1.14   …
+```
+
+They use the spec limits of the latest point: capability describes the process now. If the points that the limits
+come from have signals, the chart shows the warning "Capability is not reliable". The p chart has no capability.
+
+The SPC Overview chart shows Cpk of each measurement, with its latest spec limits and σ̂ of its XmR chart.
 
 ## Get a list of signals
 
@@ -230,6 +255,8 @@ each point of the chart, with these columns:
 | `spc_baseline`                            | True if the limits use the point                                  |
 | `spc_excluded`                            | True if "Exclude from limits" removes the point from the limits   |
 | `spc_any_signal`                          | True if the point breaks one of the rules, on either panel        |
+| `spc_lsl`, `spc_usl`, `spc_target`        | The spec limits and target of the point (if set)                  |
+| `spc_cp`, `spc_cpk`, `spc_pp`, `spc_ppk`  | The capability, the same in each row (if a spec limit is set)     |
 
 To get the list of signals, filter the file on `spc_any_signal`. The file contains only the points that the chart
 shows: the "Latest N points" setting applies.

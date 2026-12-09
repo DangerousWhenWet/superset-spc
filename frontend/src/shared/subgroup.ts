@@ -2,7 +2,7 @@ import { t } from '@apache-superset/core/translation';
 import { ControlPanelSectionConfig, ControlSetItem, sharedControls } from '@superset-ui/chart-controls';
 import { AdhocColumn, AdhocMetric, getColumnLabel, isPhysicalColumn, QueryFormColumn } from '@superset-ui/core';
 import { SharedFormData } from '../types';
-import { flagColumns } from './options';
+import { flagColumns, SPEC_METRIC_LABELS, SpecName, specColumns } from './options';
 import { TooltipField, tooltipFields } from './tooltip';
 
 /**
@@ -104,4 +104,21 @@ export function aggregateMetrics<K extends string>(
 export function subgroupTooltipFields(formData: SharedFormData, subgroup: QueryFormColumn): TooltipField[] {
   const grouped = [subgroup, ...flagColumns(formData)].map(column => getColumnLabel(column));
   return tooltipFields(formData, true, getColumnLabel(subgroup), grouped);
+}
+
+/**
+ * If the spec changes within a subgroup, the subgroup gets the narrower spec limits (the largest LSL, the smallest
+ * USL) and the largest target.
+ */
+const SPEC_AGGREGATES: Record<SpecName, string> = { lsl: 'MAX', usl: 'MIN', target: 'MAX' };
+
+/** One metric per spec column, with the spec value of each subgroup. */
+export function specMetrics(formData: SharedFormData): AdhocMetric[] {
+  return Object.entries(specColumns(formData)).flatMap(([name, column]) =>
+    aggregateMetrics(
+      column as QueryFormColumn,
+      { [name]: SPEC_METRIC_LABELS[name as SpecName] },
+      { [name]: SPEC_AGGREGATES[name as SpecName] },
+    ),
+  );
 }
