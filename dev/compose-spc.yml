@@ -21,6 +21,10 @@ services:
       PYTHONPATH: *spc-pythonpath
 
   superset-node-light:
+    # webpack's dev server and dev/check_frontend.sh share this container; the cap makes a memory spike kill a process
+    # in here instead of exhausting the machine (which makes Linux thrash and can freeze the desktop)
+    mem_limit: 8g
+    memswap_limit: 8g
     volumes:
       # the chart plugin, as a workspace package of Superset's frontend (registered by dev/patch_superset.py)
       - ../frontend:/app/superset-frontend/plugins/plugin-chart-spc:ro

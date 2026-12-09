@@ -6,6 +6,8 @@ options or chart settings.
 
 ## Unreleased
 
+- `deploy/build.sh` refuses to start with less than 9 GiB of memory available (`SPC_SKIP_MEMORY_CHECK=1` skips the
+  check). Running out of memory during the frontend build can freeze the machine.
 - The Docker image build installs superset-spc and spc-core from PyPI for a release checkout, and builds the backend
   from the checkout for a development version; an spc-core checkout is no longer needed (`SPC_CORE_DIR` is optional).
 
