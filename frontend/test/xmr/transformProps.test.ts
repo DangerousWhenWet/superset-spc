@@ -34,7 +34,10 @@ test('builds a two-panel chart labelled from the controls, themed from Superset'
   expect(option.xAxis[0].data).toEqual(['1', '2']);
   expect(option.yAxis.map(axis => axis.name)).toEqual(['viscosity', 'Moving range']);
   expect(option.series.find(s => s.name === 'UCL')?.lineStyle?.color).toBe(supersetTheme.colorError);
-  expect(option.title).toBeUndefined();
+  // the limits summary: the second row's moving range has no limits in this data, so only X is listed
+  expect(option.title).toEqual([
+    expect.objectContaining({ text: 'X 34.1 [33, 35.2]   σ̂ 0.366667   limits from all points' }),
+  ]);
 });
 
 test('display controls and defaults for charts saved before they existed', () => {
@@ -47,7 +50,7 @@ test('display controls and defaults for charts saved before they existed', () =>
 
 test('notes when the row limit cut off older points', () => {
   const props = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity', row_limit: 2 }));
-  expect((props.echartOptions as Option).title?.[0].subtext).toBe('Showing the latest 2 points');
+  expect(JSON.stringify((props.echartOptions as Option).title)).toContain('·   Showing the latest 2 points');
 });
 
 test('formats temporal x values as dates', () => {
@@ -80,6 +83,7 @@ test('title from a column: one value names the panel, several give a warning; fo
   const formData = {
     x_column: 'batch', value_column: 'value', y_axis_title_column: 'measurement', unit: 'cP', number_format: '.2f',
     x_axis_title: 'Batch number',
+    show_limits_summary: false,
   };
   const one = transformProps(chartProps(formData, { data: rows.map(r => ({ ...r, measurement: 'Viscosity' })) }));
   const option = one.echartOptions as Option & { xAxis: { name: string }[]; title?: unknown };

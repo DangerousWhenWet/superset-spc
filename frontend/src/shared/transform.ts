@@ -22,6 +22,7 @@ interface DisplayFormData {
   shadeBaseline?: boolean;
   showZones?: boolean;
   showRuleNumbers?: boolean;
+  showLimitsSummary?: boolean;
   lsl?: number | string | null;
   usl?: number | string | null;
   xAxisTitle?: string | null;
@@ -36,6 +37,15 @@ interface DisplayFormData {
 function text(value: string | null | undefined): string | undefined {
   const trimmed = (value ?? '').trim();
   return trimmed === '' ? undefined : trimmed;
+}
+
+/** Which known values the limits use (the Known center, Known sigma and Known proportion controls). */
+function knownValues(formData: SharedFormData & Record<string, unknown>) {
+  return {
+    center: parseNumber(formData.known_center) !== undefined,
+    sigma: parseNumber(formData.known_sigma) !== undefined,
+    p: parseNumber(formData.known_p) !== undefined,
+  };
 }
 
 /**
@@ -110,7 +120,7 @@ export function controlChartProps(
   const temporal = isTemporal(xLabel);
   const rowLimit = parseNumber(display.rowLimit);
   // the tooltip fields as buildQuery made them, from the form data in its original (snake_case) form
-  const rawFormData = chartProps.rawFormData as SharedFormData;
+  const rawFormData = chartProps.rawFormData as SharedFormData & Record<string, unknown>;
   const grouped = [xLabel, ...flagColumns(rawFormData).map(column => getColumnLabel(column))];
   const details = tooltipFields(rawFormData, Boolean(spec.subgroups), xLabel, grouped).map(field => ({
     key: field.key,
@@ -139,6 +149,7 @@ export function controlChartProps(
       numberFormat: numberFormat ? getNumberFormatter(numberFormat) : undefined,
       unit: text(display.unit),
       warning: titleFromRows(rawFormData, rows, Boolean(spec.subgroups)).warning,
+      known: knownValues(rawFormData),
       width,
       height,
       display: {
@@ -147,6 +158,7 @@ export function controlChartProps(
         shadeBaseline: display.shadeBaseline !== false,
         showZones: display.showZones === true,
         showRuleNumbers: display.showRuleNumbers !== false,
+        showSummary: display.showLimitsSummary !== false,
         lsl: parseNumber(display.lsl),
         usl: parseNumber(display.usl),
         yMin: parseNumber(display.yAxisMin),

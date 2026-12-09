@@ -12,9 +12,10 @@ export default function transformProps(chartProps: ChartProps): SpcChartProps {
   };
   const valueLabel = measureName(chartProps, valueColumn ? getColumnLabel(valueColumn) : '', false);
   const spec = {
-    upper: { column: 'spc_x', name: valueLabel || t('X'), markExcluded: true },
+    upper: { column: 'spc_x', name: valueLabel || t('X'), markExcluded: true, symbol: 'X' },
     // a moving range spans two points: it is part of the baseline only when both are
-    lower: { column: 'spc_mr', name: t('Moving range'), pairedBaseline: true },
+    lower: { column: 'spc_mr', name: t('Moving range'), pairedBaseline: true, symbol: 'mR' },
+    sigmaHat: 'individuals' as const,
   };
   return controlChartProps(chartProps, spec, xColumn, showMr);
 }
