@@ -1,6 +1,9 @@
 import { t } from '@apache-superset/core/translation';
 import { ControlPanelSectionConfig, ControlSetItem, sharedControls } from '@superset-ui/chart-controls';
-import { AdhocColumn, AdhocMetric, isPhysicalColumn, QueryFormColumn } from '@superset-ui/core';
+import { AdhocColumn, AdhocMetric, getColumnLabel, isPhysicalColumn, QueryFormColumn } from '@superset-ui/core';
+import { SharedFormData } from '../types';
+import { flagColumns } from './options';
+import { TooltipField, tooltipFields } from './tooltip';
 
 /**
  * The subgroup column as the query must select it: the x-axis column with the chosen time grain applied (the same
@@ -92,4 +95,13 @@ export function aggregateMetrics<K extends string>(
           label: labels[stat],
         },
   ) as AdhocMetric[];
+}
+
+/**
+ * The tooltip fields of a subgroup chart: columns the query groups by (the subgroup and the flag columns) keep their
+ * value, and the other tooltip columns become lists of the subgroup's values.
+ */
+export function subgroupTooltipFields(formData: SharedFormData, subgroup: QueryFormColumn): TooltipField[] {
+  const grouped = [subgroup, ...flagColumns(formData)].map(column => getColumnLabel(column));
+  return tooltipFields(formData, true, getColumnLabel(subgroup), grouped);
 }

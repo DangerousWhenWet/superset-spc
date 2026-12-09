@@ -15,6 +15,7 @@ export default function transformProps(chartProps: ChartProps): SpcChartProps {
     upper: { column: 'spc_xbar', name: valueLabel ? t('Average %s', valueLabel) : t('Average'), markExcluded: true },
     lower: { column: 'spc_s', name: t('Standard deviation'), markExcluded: true },
     showSize: true,
+    subgroups: true,
     pointsWord: t('subgroups'),
   };
   return controlChartProps(chartProps, spec, xAxis, showS);

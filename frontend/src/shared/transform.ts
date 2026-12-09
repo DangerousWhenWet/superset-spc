@@ -1,8 +1,10 @@
 import { GenericDataType } from '@apache-superset/core/common';
+import { t } from '@apache-superset/core/translation';
 import { ChartProps, createSmartDateDetailedFormatter, getColumnLabel, QueryFormColumn } from '@superset-ui/core';
-import { SpcChartProps, SpcRow } from '../types';
-import buildControlChartOption, { ChartPalette, ChartSpec } from './controlChartOption';
-import { parseNumber } from './options';
+import { SharedFormData, SpcChartProps, SpcRow } from '../types';
+import buildControlChartOption, { ChartPalette, ChartSpec, format, TooltipDetail } from './controlChartOption';
+import { flagColumns, parseNumber } from './options';
+import { LIST_SEPARATOR, MAX_LISTED, TooltipField, tooltipFields } from './tooltip';
 
 /** Display controls as transformProps receives them (camelCased; absent on charts saved before a control existed). */
 interface DisplayFormData {
@@ -43,6 +45,19 @@ function xLabels(rows: SpcRow[], xLabel: string, temporal: boolean): string[] {
   });
 }
 
+/** How a tooltip field's value is shown: dates as dates, numbers as numbers, long lists shortened. */
+export function detailFormatter(field: TooltipField, temporal: boolean): TooltipDetail['format'] {
+  return value => {
+    if (value === null || value === undefined || value === '') return '–';
+    if (typeof value === 'number') return temporal ? formatTime(new Date(value)) : format(value);
+    const text = String(value);
+    if (!field.list) return text;
+    const items = text.split(LIST_SEPARATOR);
+    if (items.length <= MAX_LISTED) return text;
+    return t('%s and %s more', items.slice(0, MAX_LISTED).join(LIST_SEPARATOR), items.length - MAX_LISTED);
+  };
+}
+
 /**
  * Chart props for any SPC chart: rows from the operation's result, x labels, display settings from the controls, and
  * colors from the theme. `showLower` is the chart's own lower-panel toggle (absent counts as shown).
@@ -60,8 +75,17 @@ export function controlChartProps(
   const xLabel = xColumn ? getColumnLabel(xColumn) : '';
   const colnames: string[] = query.colnames ?? [];
   const coltypes: GenericDataType[] = query.coltypes ?? [];
-  const temporal = coltypes[colnames.indexOf(xLabel)] === GenericDataType.Temporal;
+  const isTemporal = (label: string) => coltypes[colnames.indexOf(label)] === GenericDataType.Temporal;
+  const temporal = isTemporal(xLabel);
   const rowLimit = parseNumber(display.rowLimit);
+  // the tooltip fields as buildQuery made them, from the form data in its original (snake_case) form
+  const rawFormData = chartProps.rawFormData as SharedFormData;
+  const grouped = [xLabel, ...flagColumns(rawFormData).map(column => getColumnLabel(column))];
+  const details = tooltipFields(rawFormData, Boolean(spec.subgroups), xLabel, grouped).map(field => ({
+    key: field.key,
+    label: field.key,
+    format: detailFormatter(field, isTemporal(field.key)),
+  }));
 
   return {
     width,
@@ -70,6 +94,7 @@ export function controlChartProps(
       spec,
       rows,
       xLabels: xLabels(rows, xLabel, temporal),
+      details,
       xAxisTitle: xLabel,
       width,
       height,

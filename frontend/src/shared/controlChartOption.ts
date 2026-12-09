@@ -45,15 +45,26 @@ export interface PanelSpec {
 export interface ChartSpec {
   upper: PanelSpec;
   lower?: PanelSpec;
+  /** Each point is a subgroup (tooltip columns other than the grouped ones are lists of the subgroup's values). */
+  subgroups?: boolean;
   /** Rows carry spc_n (subgroup size), shown in the tooltip. */
   showSize?: boolean;
   /** What the points are, for the note on truncated data: 'points' unless given. */
   pointsWord?: string;
 }
 
+/** A line of identifying information in the tooltip: a result column, its label, and how its value is shown. */
+export interface TooltipDetail {
+  key: string;
+  label: string;
+  format: (value: SpcRow[string] | undefined) => string;
+}
+
 export interface ChartOptionInput {
   spec: ChartSpec;
   rows: SpcRow[];
+  /** Tooltip columns and metrics, shown below the chart values. */
+  details?: TooltipDetail[];
   xLabels: string[];
   xAxisTitle: string;
   width: number;
@@ -240,6 +251,9 @@ function tooltipFormatter(input: ChartOptionInput, showLower: boolean) {
     ];
     if (input.spec.showSize) lines.push(`${t('n')} = ${format(num(row.spc_n))}`);
     if (lower && showLower) lines.push(`${escapeHtml(lower.name)}: ${value(lower)} (${t('UCL')} ${value(lower, '_ucl')})`);
+    (input.details ?? []).forEach(detail =>
+      lines.push(`${escapeHtml(detail.label)}: ${escapeHtml(detail.format(row[detail.key]))}`),
+    );
     if (bool(row.spc_excluded)) lines.push(`<i>${t('Excluded from the limit calculation')}</i>`);
     const signals = [
       ...signalsOf(row, upper).map(rule => signalName(upper, rule, true)),
@@ -373,6 +387,8 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
       backgroundColor: palette.background,
       borderColor: palette.split,
       textStyle: { color: palette.text },
+      // long lists of a subgroup's values wrap instead of widening the tooltip past the chart
+      extraCssText: 'max-width: 480px; white-space: normal; overflow-wrap: anywhere;',
       formatter: tooltipFormatter(input, Boolean(lower)),
     },
     dataZoom: [

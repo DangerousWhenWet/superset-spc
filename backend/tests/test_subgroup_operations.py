@@ -138,3 +138,21 @@ def test_groupby_gives_each_series_its_own_limits():
 def test_bad_options_raise_clear_errors(call, message):
     with pytest.raises(ValueError, match=message):
         call()
+
+
+SERIALS = ['R01, R02, R03, R04, R05', 'R06, R07, R08, R09, R10', 'R11, R12, R13, R14', 'R15, R16, R17, R18, R19',
+           'R20, R21, R22', 'R23, R24, R25, R26, R27']
+
+
+@pytest.mark.parametrize('call', [
+    lambda df, details: spc_xbar_r(df, stats=STATS, x='lot', details=details),
+    lambda df, details: spc_xbar_s(df.assign(__std=0.01), stats=S_STATS, x='lot', details=details),
+    lambda df, details: spc_p(df.assign(bad=1, cans=5), nonconforming='bad', inspected='cans', x='lot',
+                              details=details),
+])
+def test_subgroup_details_are_copied_per_subgroup(call):
+    df = RINGS.assign(serial=SERIALS).sample(frac=1, random_state=2)
+    out = call(df, ['serial'])
+    assert list(out.columns[:2]) == ['lot', 'serial']
+    assert out['serial'].tolist() == SERIALS
+    pd.testing.assert_frame_equal(out.drop(columns='serial'), call(df, None))

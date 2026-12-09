@@ -1,6 +1,14 @@
 import { AdhocMetric, buildQueryContext, QueryFormColumn } from '@superset-ui/core';
-import { checkedRules, flagColumns, parseNumber, sharedOperationOptions, uniqueColumns } from '../shared/options';
-import { aggregateMetrics, subgroupColumn } from '../shared/subgroup';
+import {
+  checkedRules,
+  flagColumns,
+  parseNumber,
+  sharedOperationOptions,
+  uniqueColumns,
+  uniqueMetrics,
+} from '../shared/options';
+import { aggregateMetrics, subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
+import { tooltipMetrics } from '../shared/tooltip';
 import {
   SigmaMethod,
   SPC_XBAR_R_OPERATION,
@@ -24,7 +32,7 @@ export function operationOptions(formData: SpcXbarRFormData, subgroup: QueryForm
   const sigmaMethod: SigmaMethod = formData.sigma_method === 'uwave' ? 'uwave' : 'mvlue';
   return {
     stats: STATS,
-    ...sharedOperationOptions(formData, subgroup),
+    ...sharedOperationOptions(formData, subgroup, true),
     sigma_method: sigmaMethod,
     xbar_rules: checkedRules(formData, 'xbar'),
     r_rules: checkedRules(formData, 'r', [1]),
@@ -45,7 +53,12 @@ export default function buildQuery(formData: SpcXbarRFormData) {
     {
       ...baseQueryObject,
       columns: uniqueColumns([subgroup, ...flagColumns(formData)]),
-      metrics: valueColumn ? statsMetrics(valueColumn) : [],
+      metrics: valueColumn
+        ? uniqueMetrics([
+            ...statsMetrics(valueColumn),
+            ...(subgroup ? tooltipMetrics(subgroupTooltipFields(formData, subgroup)) : []),
+          ])
+        : [],
       orderby: subgroup ? [[subgroup, false]] : [],
       post_processing:
         subgroup && valueColumn

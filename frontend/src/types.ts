@@ -40,6 +40,9 @@ export type SharedFormData = QueryFormData & {
   exclude_mode?: ExcludeMode;
   exclude_column?: QueryFormColumn | null;
   exclude_x?: string | null;
+  // Tooltip (tooltip_metrics on the subgroup charts only)
+  tooltip_columns?: QueryFormColumn[] | null;
+  tooltip_metrics?: QueryFormMetric[] | null;
   // Display (render only)
   x_panel_share?: number;
   shade_baseline?: boolean;
@@ -116,6 +119,8 @@ export interface SharedOperationOptions {
   x?: string;
   baseline?: SpcBaseline;
   exclude?: SpcExclude;
+  /** Result columns copied for the tooltip (tooltip columns and metrics). */
+  details?: string[];
 }
 
 /** Options of the backend `spc_xmr` operation (see superset_spc.operations.spc_xmr). */

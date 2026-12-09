@@ -101,6 +101,14 @@ def test_qcc_viscosity_example_through_superset(client, dataset_id):
     assert [group for group, row in enumerate(rows, start=1) if row['spc_any_signal']] == list(range(27, 35))
 
 
+def test_xmr_details_are_returned_with_their_rows(client, dataset_id):
+    result = chart_data(client, dataset_id, columns=('batch', 'viscosity', 'trial'), value='viscosity', x='batch',
+                        details=['trial'])
+    assert result['colnames'][:3] == ['batch', 'trial', 'spc_x']
+    trial = pd.read_csv(VISCOSITY_CSV).set_index('batch')['trial']
+    assert {row['batch']: row['trial'] for row in result['data']} == trial.to_dict()
+
+
 def test_bad_option_is_a_clean_400(client, dataset_id):
     with pytest.raises(SupersetError) as excinfo:
         chart_data(client, dataset_id, value='no_such_column')
@@ -240,3 +248,20 @@ def test_p_from_sql_aggregates_matches_local(client):
         assert not mismatches, f'sample {want["sample"]}: {mismatches}'
     # Montgomery / qcc: the 30 trial samples give p-bar = 0.2313
     assert round(result['data'][0]['spc_p_cl'], 4) == 0.2313
+
+
+def _list_metric(column):
+    '''The metric the chart plugin sends for a tooltip column of a subgroup chart (frontend/src/shared/tooltip.ts).'''
+    text = f'CAST("{column}" AS TEXT)'
+    return {'expressionType': 'SQL', 'sqlExpression': f"STRING_AGG(DISTINCT {text}, ', ' ORDER BY {text})",
+            'label': column}
+
+
+def test_subgroup_tooltip_list_from_postgres(client):
+    options = {'stats': XBAR_R_STATS, 'x': 'sample', 'details': ['measured_at']}
+    result = aggregated(client, 'pistonrings', 'sample', RING_METRICS + [_list_metric('measured_at')],
+                        operation='spc_xbar_r', options=options)
+    assert result['colnames'][:2] == ['sample', 'measured_at']
+    rings = pd.read_csv(DATASETS / 'pistonrings.csv')
+    times = rings.groupby('sample')['measured_at'].agg(lambda values: ', '.join(sorted(set(values))))
+    assert {row['sample']: row['measured_at'] for row in result['data']} == times.to_dict()

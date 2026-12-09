@@ -1,3 +1,4 @@
+import { GenericDataType } from '@apache-superset/core/common';
 import { supersetTheme } from '@apache-superset/core/theme';
 import { ChartProps } from '@superset-ui/core';
 import transformProps from '../../src/xbarR/transformProps';
@@ -48,4 +49,36 @@ test('p: a single panel of proportions', () => {
   expect(option.grid).toHaveLength(1);
   expect(option.yAxis[0].name).toBe('Proportion nonconforming');
   expect(option.tooltip.formatter([{ dataIndex: 0 }])).toContain('<b>24%</b>');
+});
+
+const { Numeric: Num, String: Str, Temporal } = GenericDataType;
+
+test('tooltip fields: lists shortened after 10 values, dates as dates, missing values as a dash', () => {
+  const serials = Array.from({ length: 12 }, (_, index) => `SN${index + 1}`).join(', ');
+  const data = [
+    { ...xbarRows[0], serial: serials, first: Date.UTC(2026, 10, 3, 10, 0), shift: null },
+    { ...xbarRows[1], serial: 'SN13, SN14', first: Date.UTC(2026, 10, 3, 11, 0), shift: 'B' },
+  ];
+  const props = new ChartProps({
+    width: 800,
+    height: 600,
+    formData: {
+      datasource: '2__table',
+      viz_type: 'spc_xbar_r',
+      x_axis: 'sample',
+      value_column: 'diameter',
+      tooltip_columns: ['serial', 'shift'],
+      tooltip_metrics: ['first'],
+      exclude_mode: 'column',
+      exclude_column: 'shift',
+    },
+    queriesData: [{ data, colnames: ['sample', 'serial', 'first', 'shift'], coltypes: [Num, Str, Temporal, Str] }],
+    theme: supersetTheme,
+  });
+  const option = transformProps(props).echartOptions as Option;
+  const first = option.tooltip.formatter([{ dataIndex: 0 }]);
+  expect(first).toContain('serial: SN1, SN2, SN3, SN4, SN5, SN6, SN7, SN8, SN9, SN10 and 2 more');
+  expect(first).toContain('shift: –');
+  expect(first).toMatch(/first: 2026-11-03 \d\d:00/);
+  expect(option.tooltip.formatter([{ dataIndex: 1 }])).toContain('serial: SN13, SN14');
 });

@@ -6,6 +6,9 @@ options or chart settings.
 
 ## Unreleased
 
+- Tooltip settings: columns to show in the tooltip of each point (all charts), and metrics (subgroup charts). On a
+  subgroup chart, a tooltip column shows the different values in the subgroup. The operations accept a `details` option:
+  columns to copy to the result.
 - `deploy/build.sh` refuses to start with less than 9 GiB of memory available (`SPC_SKIP_MEMORY_CHECK=1` skips the
   check). Running out of memory during the frontend build can freeze the machine.
 - The Docker image build installs superset-spc and spc-core from PyPI for a release checkout, and builds the backend

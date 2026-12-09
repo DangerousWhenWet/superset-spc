@@ -114,3 +114,15 @@ test('flag columns used by the baseline or exclusion are queried too, once', () 
   const [unused] = buildQuery({ ...formData, baseline_mode: 'all', baseline_column: 'trial' }).queries;
   expect(unused.columns).toEqual(['batch', 'viscosity']);
 });
+
+const operationOptions = (data: SpcXmrFormData) => {
+  const [rule] = buildQuery(data).queries[0].post_processing ?? [];
+  return (rule as unknown as { options: Record<string, unknown> } | undefined)?.options;
+};
+
+test('tooltip columns are selected and sent to the operation as details', () => {
+  const data = { ...formData, tooltip_columns: ['serial', 'batch', 'operator'] };
+  expect(buildQuery(data).queries[0].columns).toEqual(['batch', 'viscosity', 'serial', 'operator']);
+  expect(operationOptions(data)?.details).toEqual(['serial', 'operator']);
+  expect(operationOptions(formData)).not.toHaveProperty('details');
+});

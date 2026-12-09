@@ -1,5 +1,6 @@
-import { getColumnLabel, QueryFormColumn } from '@superset-ui/core';
+import { getColumnLabel, getMetricLabel, QueryFormColumn, QueryFormMetric } from '@superset-ui/core';
 import { SharedFormData, SharedOperationOptions, SpcBaseline, SpcExclude, WecoRule } from '../types';
+import { tooltipFields } from './tooltip';
 
 const WECO_RULES: WecoRule[] = [1, 2, 3, 4];
 
@@ -58,11 +59,20 @@ function excludeOption(formData: SharedFormData): SpcExclude | undefined {
   return undefined;
 }
 
-/** The options every operation shares (x, baseline, exclude), from the Limits controls; unset ones are omitted. */
-export function sharedOperationOptions(formData: SharedFormData, xColumn: QueryFormColumn): SharedOperationOptions {
+/**
+ * The options every operation shares (x, baseline, exclude, details), from the Limits and Tooltip controls; unset ones
+ * are omitted. `subgroups`: the chart is a subgroup chart, which also has tooltip metrics.
+ */
+export function sharedOperationOptions(
+  formData: SharedFormData,
+  xColumn: QueryFormColumn,
+  subgroups = false,
+): SharedOperationOptions {
+  const x = getColumnLabel(xColumn);
   const baseline = baselineOption(formData);
   const exclude = excludeOption(formData);
-  return { x: getColumnLabel(xColumn), ...(baseline && { baseline }), ...(exclude && { exclude }) };
+  const details = tooltipFields(formData, subgroups, x).map(field => field.key);
+  return { x, ...(baseline && { baseline }), ...(exclude && { exclude }), ...(details.length > 0 && { details }) };
 }
 
 /** Flag columns the baseline or exclusion reads, which the query must also return. */
@@ -80,6 +90,19 @@ export function uniqueColumns(columns: (QueryFormColumn | null | undefined)[]): 
     .filter((column): column is QueryFormColumn => column !== undefined && column !== null)
     .filter(column => {
       const label = getColumnLabel(column);
+      if (seen.has(label)) return false;
+      seen.add(label);
+      return true;
+    });
+}
+
+/** Metrics without duplicates (by label), keeping the first occurrence. */
+export function uniqueMetrics(metrics: (QueryFormMetric | null | undefined)[]): QueryFormMetric[] {
+  const seen = new Set<string>();
+  return metrics
+    .filter((metric): metric is QueryFormMetric => metric !== undefined && metric !== null)
+    .filter(metric => {
+      const label = getMetricLabel(metric);
       if (seen.has(label)) return false;
       seen.add(label);
       return true;
