@@ -6,6 +6,8 @@ options or chart settings.
 
 ## Unreleased
 
+- User guide (`docs/user-guide.md`): the chart types, the rules with an example of each, locking the limits, special
+  causes, tables with one row for each measured value, capability, and the list of signals from the CSV download.
 - SPC Overview chart: an XmR chart for each value of a series column (for example each measurement), as one table
   row each, with the status, the signals among the latest points, the latest value, the limits, Cpk and a small chart.
   Rows with signals come first. Click a row to cross-filter the dashboard. Backend operation `spc_overview`.

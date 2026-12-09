@@ -5,6 +5,9 @@ The calculations use [spc-core](https://github.com/DangerousWhenWet/spc).
 
 > Status: alpha. Requires Superset 7.0. Tested on Superset 7.0.0rc3.
 
+The [user guide](docs/user-guide.md) tells how to select a chart, read the signals, lock the limits, record special
+causes, and use a table with one row for each measured value.
+
 ## Charts
 
 | Chart | Data                                                   | Plots                                     |
