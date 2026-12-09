@@ -14,6 +14,8 @@ The calculations use [spc-core](https://github.com/DangerousWhenWet/spc).
 | X̄-S   | Measurements in subgroups of approximately 10 or more  | Subgroup averages and standard deviations |
 | p     | Nonconforming and inspected counts for each subgroup   | Proportion nonconforming                  |
 
+The SPC Overview chart reviews many measurements in one table. Refer to [SPC Overview](#spc-overview).
+
 A subgroup is a set of rows with the same value in a column, for example a lot number or a sample number. A subgroup
 can also be a time period, for example one hour or one day. On the subgroup charts, the control limits of each
 subgroup change with the size of the subgroup.
@@ -42,11 +44,39 @@ All charts can do these tasks:
 - Set a fixed Y-axis range, so that charts of the same measurement use the same scale. The range grows when a point or
   a limit is outside it, so that no point is hidden.
 
+## SPC Overview
+
+The SPC Overview chart makes an XmR chart for each value of a series column, and shows one table row for each. Use
+it for a dataset with one row for each measured value, for example these columns: `measurement`, `measured_at`,
+`value`, and optionally `lsl` and `usl`.
+
+Each row shows:
+
+- The status: "Signal" and the broken rules, if one of the latest N points has a signal (default: 25 points). "In
+  control" if not. "No limits" if the series has too few points for limits.
+- The number of points with a signal among the latest N points.
+- The latest value and its x value, the center line, and the control limits.
+- Cpk, if you set an LSL column, a USL column, or both. Cpk uses the latest spec limits of the series and the sigma
+  of its XmR chart. With only one spec limit, Cpk uses that side.
+- A small chart of the latest points, with the limits and the points that have a signal.
+
+The rows with signals come first. On a dashboard, click a row to filter the other charts to that series. For
+example, add an XmR chart of the same dataset with the Y-axis title from the series column: a click on a row then
+shows that measurement in detail. Before the click, the XmR chart shows all measurements together, with a warning,
+or with an error if the limits come from the first N points or a flag column that the latest rows do not contain.
+Right-click a row for "Drill to detail".
+
+The limits of each series come from the same options as on the XmR chart: all points, the first N points, an x-axis
+range, or a flag column. Known values can come from columns, for example from a table of locked limits for each
+measurement. The CSV download of the chart has one row for each series.
+
+The row limit applies to all series together (default: 50,000 rows). If it leaves out rows, the chart shows a note.
+
 ## Components
 
 | Directory   | Contents |
 |-------------|----------|
-| `backend/`  | The `superset-spc` Python package. It contains the Superset post-processing operations `spc_xmr`, `spc_xbar_r`, `spc_xbar_s` and `spc_p`. These operations calculate the control limits and find the signals. Superset 7.0 runs them through the setting `EXTRA_PANDAS_POSTPROCESSING_OPS`. |
+| `backend/`  | The `superset-spc` Python package. It contains the Superset post-processing operations `spc_xmr`, `spc_xbar_r`, `spc_xbar_s`, `spc_p` and `spc_overview`. These operations calculate the control limits and find the signals. Superset 7.0 runs them through the setting `EXTRA_PANDAS_POSTPROCESSING_OPS`. |
 | `frontend/` | The chart plugin `@superset-ui/plugin-chart-spc`. It makes the query for each chart and draws the result. It does no calculations. Superset cannot load chart plugins at runtime, so you must compile the plugin into the Superset frontend. |
 | `deploy/`   | A Docker image build and an example deployment. |
 | `dev/`      | A local development environment. Refer to [dev/README.md](dev/README.md). |

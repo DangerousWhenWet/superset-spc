@@ -6,6 +6,9 @@ options or chart settings.
 
 ## Unreleased
 
+- SPC Overview chart: an XmR chart for each value of a series column (for example each measurement), as one table
+  row each, with the status, the signals among the latest points, the latest value, the limits, Cpk and a small chart.
+  Rows with signals come first. Click a row to cross-filter the dashboard. Backend operation `spc_overview`.
 - Limits summary: a line above the chart with the center line and limits of each panel, σ̂ and the points that the
   limits come from (Display setting, on by default).
 - Axes settings: X-axis, Y-axis and lower panel titles; the Y-axis title from a column, with a warning when the chart

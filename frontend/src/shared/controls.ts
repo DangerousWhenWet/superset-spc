@@ -37,10 +37,39 @@ export interface PointWords {
   flagNote?: string;
 }
 
-/** Known values ("standards given") the chart accepts instead of estimating them. */
-export type KnownValues = 'center_sigma' | 'p';
+/**
+ * Known values ("standards given") the chart accepts instead of estimating them: typed values, or columns with the
+ * values of each series (the overview).
+ */
+export type KnownValues = 'center_sigma' | 'p' | 'columns';
 
 function knownValueRows(known: KnownValues): ControlSetItem[][] {
+  if (known === 'columns') {
+    return [[
+      {
+        name: 'known_center_column',
+        config: optionalColumn(
+          t('Known center column'),
+          t(
+            'Optional. A column with the center line of each series, for example from a table of locked limits. ' +
+              'Empty for a series: its center line is the average.',
+          ),
+          () => true,
+        ),
+      },
+      {
+        name: 'known_sigma_column',
+        config: optionalColumn(
+          t('Known sigma column'),
+          t(
+            'Optional. A column with the process standard deviation of each series. Empty for a series: it is ' +
+              'estimated from the moving ranges.',
+          ),
+          () => true,
+        ),
+      },
+    ]];
+  }
   if (known === 'p') {
     return [[
       numberControl('known_p', t('Known proportion'), t(

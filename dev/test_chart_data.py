@@ -4,15 +4,18 @@ End-to-end: chart data requests through a running dev Superset using the SPC pos
 Needs the dev environment up and the datasets loaded (dev/load_datasets.py); skipped otherwise.
 '''
 # pylint: disable=missing-function-docstring,redefined-outer-name  # test names are the documentation; pytest fixtures
+import io
 import math
 import pathlib as pl
+import time
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from load_datasets import measurements_csv
 from superset_api import SupersetClient, SupersetError, is_reachable
-from superset_spc import spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
+from superset_spc import spc_overview, spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
 
 pytestmark = pytest.mark.skipif(not is_reachable(), reason='no dev Superset reachable at SUPERSET_URL')
 VISCOSITY_CSV = pl.Path(__file__).parent / 'datasets' / 'viscosity.csv'
@@ -298,3 +301,66 @@ def test_y_axis_title_column_through_superset(client):
     assert result['colnames'][:3] == ['sample', '__title_min', '__title_max']
     titles = {row['sample']: (row['__title_min'], row['__title_max']) for row in result['data']}
     assert titles == {sample: ('A', 'A') if sample <= 20 else ('B', 'B') for sample in range(1, 41)}
+
+
+def overview(client, *, result_format='json', **options):
+    '''The overview of the generated measurements dataset: all its rows, post-processed by spc_overview.'''
+    columns = ['measurement', 'measured_at', 'value', 'lsl', 'usl', 'trial']
+    payload = {
+        'datasource': {'id': _dataset(client, 'measurements'), 'type': 'table'},
+        'force': True,
+        'queries': [{
+            'columns': columns,
+            'orderby': [['measured_at', False]],
+            'row_limit': 50000,
+            'post_processing': [{'operation': 'spc_overview', 'options': {
+                'series': 'measurement', 'value': 'value', 'x': 'measured_at', **options}}],
+        }],
+        'result_format': result_format,
+        'result_type': 'full',
+    }
+    if result_format == 'csv':
+        return client.request('POST', '/api/v1/chart/data', payload, raw=True)
+    return client.request('POST', '/api/v1/chart/data', payload)['result'][0]
+
+
+OVERVIEW_OPTIONS = {'baseline': {'mode': 'column', 'column': 'trial'}, 'lsl': 'lsl', 'usl': 'usl'}
+
+
+def _same_cell(got, want):
+    if isinstance(want, list):
+        return len(got) == len(want) and all(_same_cell(a, b) for a, b in zip(got, want))
+    if isinstance(want, pd.Timestamp):
+        return got == int(want.tz_localize('UTC').timestamp() * 1000)
+    return _same(got, want)
+
+
+def test_overview_matches_spc_overview_run_locally(client):
+    result = overview(client, **OVERVIEW_OPTIONS)
+    data = pd.read_csv(io.StringIO(measurements_csv()), parse_dates=['measured_at'])
+    expected = spc_overview(data, series='measurement', value='value', x='measured_at', **OVERVIEW_OPTIONS)
+    assert result['colnames'] == list(expected.columns)
+    assert len(result['data']) == 50
+    for row, (_, want) in zip(result['data'], expected.iterrows()):
+        mismatches = {k: (row[k], want[k]) for k in expected.columns if not _same_cell(row[k], _plain(want[k]))}
+        assert not mismatches, f'{want["measurement"]}: {mismatches}'
+    # the generated shifts, outlier and drift are found, and come first
+    signals = {row['measurement'] for row in result['data'] if row['spc_status'] == 'signal'}
+    assert {'thickness_D', 'width_H', 'diameter_J', 'thickness_I', 'gap_B'} <= signals
+    assert [row['spc_status'] for row in result['data']] == sorted(
+        (row['spc_status'] for row in result['data']), key=['signal', 'in_control', 'no_limits'].index)
+
+
+def test_overview_csv_has_one_row_per_series(client):
+    frame = pd.read_csv(io.StringIO(overview(client, result_format='csv', **OVERVIEW_OPTIONS)))
+    assert len(frame) == 50
+    assert frame['measurement'].is_unique
+    assert {'spc_status', 'spc_signals', 'spc_center', 'spc_cpk'} <= set(frame.columns)
+
+
+def test_overview_of_50_series_of_500_points_is_fast(client):
+    started = time.perf_counter()
+    result = overview(client, **OVERVIEW_OPTIONS)
+    elapsed = time.perf_counter() - started
+    assert sum(row['spc_points'] for row in result['data']) == 25000
+    assert elapsed < 5, f'the overview query took {elapsed:.1f} s'

@@ -33,13 +33,17 @@ class SupersetClient:
         self._headers['X-CSRFToken'] = self.request('GET', '/api/v1/security/csrf_token/')['result']
         self._headers['Referer'] = self.url
 
-    def request(self, method: str, path: str, payload: Optional[dict] = None) -> Any:
-        '''Send a JSON request and return the decoded JSON response; raises SupersetError on HTTP errors.'''
+    def request(self, method: str, path: str, payload: Optional[dict] = None, raw: bool = False) -> Any:
+        '''
+        Send a JSON request and return the decoded JSON response, or with `raw` the response text (e.g. a CSV);
+        raises SupersetError on HTTP errors.
+        '''
         data = json.dumps(payload).encode() if payload is not None else None
         req = urllib.request.Request(f'{self.url}{path}', data=data, method=method, headers=self._headers)
         try:
             with self._opener.open(req, timeout=120) as response:
-                return json.loads(response.read() or b'null')
+                body = response.read()
+                return body.decode() if raw else json.loads(body or b'null')
         except urllib.error.HTTPError as exc:
             raise SupersetError(exc.code, exc.read().decode(errors='replace')) from exc
 

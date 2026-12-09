@@ -6,10 +6,14 @@ datasets, computed with spc-core:
     X-bar/S piston rings less the 10 readings qcc's reference tests drop (subgroups of 3 to 5, so the limits step),
             limits from the 25 trial samples
     p       orange juice cans (samples of 50), limits from the 30 trial samples
+    Overview  six measurements of the generated measurements dataset (dev/load_datasets.py): a status mark, bars in
+            place of the text, and a small XmR chart of the latest points of each; the rows with signals first
 
 Needs matplotlib (`pip install -e 'backend[dev]'`). Run from the repo root:  .venv/bin/python dev/make_thumbnails.py
 '''
+import io
 import pathlib as pl
+import sys
 from dataclasses import dataclass
 from typing import List, Sequence, Tuple
 
@@ -18,6 +22,9 @@ import pandas as pd
 from matplotlib.figure import Figure  # no pyplot: nothing is shown, and no GUI backend is needed
 
 from spc_core.charts import Panel, p_chart, xbar_r_from_values, xbar_s_from_values, xmr
+
+sys.path.insert(0, str(pl.Path(__file__).parent))
+from load_datasets import measurements_csv  # noqa: E402  pylint: disable=wrong-import-position
 
 DEV = pl.Path(__file__).parent
 DATASETS = DEV / 'datasets'
@@ -130,6 +137,53 @@ def thumbnails() -> List[Thumbnail]:
     ]
 
 
+OVERVIEW_ROWS = ['thickness_D', 'diameter_H', 'gap_B', 'width_I', 'flatness_B', 'thickness_A']
+OVERVIEW_POINTS = 30
+
+
+def _draw_overview_row(axis, values: pd.Series, theme: Theme) -> None:
+    '''One row of the overview thumbnail: a status mark, two bars in place of text, and a small XmR chart.'''
+    chart = xmr(values.reset_index(drop=True), baseline=np.arange(len(values)) < 100)
+    latest = chart.x.values.to_numpy()[-OVERVIEW_POINTS:]
+    flagged = chart.x.signals.any(axis=1).to_numpy()[-OVERVIEW_POINTS:]
+    center, ucl, lcl = (float(np.asarray(limit).ravel()[-1]) for limit in
+                        (chart.x.center_line, chart.x.ucl, chart.x.lcl))
+    axis.set_facecolor(theme.background)
+    axis.set_xlim(-26, OVERVIEW_POINTS)
+    axis.set_ylim(lcl - (ucl - lcl) * 0.25, ucl + (ucl - lcl) * 0.25)
+    middle = (ucl + lcl) / 2
+    axis.scatter([-24], [middle], s=140, color=theme.limit if flagged.any() else theme.center)
+    for start, length in ((-21, 9), (-10, 7)):  # the name and the status, as bars
+        axis.plot([start, start + length], [middle, middle], color=theme.center, linewidth=7,
+                  solid_capstyle='round', alpha=0.6)
+    axis.axhline(center, xmin=26 / 56, color=theme.center, linewidth=1.5)
+    for limit in (ucl, lcl):
+        axis.axhline(limit, xmin=26 / 56, color=theme.limit, linestyle='--', linewidth=1.5)
+    index = np.arange(OVERVIEW_POINTS)
+    axis.plot(index, latest, color=theme.ink, linewidth=1.8)
+    axis.scatter(index[flagged], latest[flagged], s=30, color=theme.limit, zorder=4)
+    axis.set_xticks([])
+    axis.set_yticks([])
+    for spine in axis.spines.values():
+        spine.set_visible(False)
+
+
+def render_overview() -> None:
+    '''Write overview.png and overview-dark.png: one row per measurement, as the overview chart draws them.'''
+    data = pd.read_csv(io.StringIO(measurements_csv()))
+    for suffix, theme in THEMES.items():
+        figure = Figure(figsize=(6, 6), dpi=100)
+        figure.patch.set_facecolor(theme.background)
+        axes = figure.subplots(len(OVERVIEW_ROWS), 1, gridspec_kw={'hspace': 0.35})
+        for axis, name in zip(axes, OVERVIEW_ROWS):
+            _draw_overview_row(axis, data.loc[data['measurement'] == name, 'value'], theme)
+        figure.subplots_adjust(left=0.04, right=0.96, top=0.96, bottom=0.04)
+        path = IMAGES / f'overview{suffix}.png'
+        figure.savefig(path, facecolor=theme.background)
+        print('wrote', path.relative_to(DEV.parent))
+
+
 if __name__ == '__main__':
-    for chart in thumbnails():
-        render(chart)
+    for chart_thumbnail in thumbnails():
+        render(chart_thumbnail)
+    render_overview()
