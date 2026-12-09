@@ -218,3 +218,64 @@ test('tooltip shows the details below the values, escaped', () => {
   expect(html.indexOf('serial')).toBeGreaterThan(html.indexOf('Moving range'));
   expect(html.indexOf('serial')).toBeLessThan(html.indexOf('Rule 1'));
 });
+
+type AxesOption = Option & {
+  yAxis: { name?: string; min?: unknown; max?: unknown; axisLabel: { formatter?: (value: number) => string } }[];
+  title?: { text: string; subtext?: string; left?: number; right?: number }[];
+};
+const buildWith = (extra: Partial<ChartOptionInput>, display: Partial<ChartOptionInput['display']> = {}, size: Size = {}) =>
+  buildControlChartOption({ ...input(display, size), ...extra }) as unknown as AxesOption;
+const endLabel = (series: LineSeriesOption) =>
+  (series.endLabel as { formatter: (params: { value: number }) => string }).formatter({ value: 15 });
+
+test('axis titles: given titles replace the panel names, and the unit follows them', () => {
+  const option = buildWith({ yAxisTitle: 'Viscosity', lowerAxisTitle: 'Moving range of viscosity', unit: 'cP' });
+  expect(option.yAxis.slice(0, 2).map(axis => axis.name)).toEqual(['Viscosity (cP)', 'Moving range of viscosity (cP)']);
+  expect(buildWith({}).yAxis.slice(0, 2).map(axis => axis.name)).toEqual(['viscosity', 'Moving range']);
+});
+
+test('number format and unit: tooltip, limit labels and axis labels', () => {
+  const option = buildWith({ numberFormat: value => value.toFixed(2), unit: 'cP' });
+  const html = option.tooltip.formatter([{ dataIndex: 3 }]);
+  expect(html).toContain('viscosity: <b>14.00 cP</b>');
+  expect(html).toContain('CL 12.00 · UCL 15.00 · LCL 9.00 cP');
+  expect(endLabel(byName(option, 'UCL'))).toBe('UCL 15.00 cP');
+  expect(option.yAxis[0].axisLabel.formatter?.(9.5)).toBe('9.50');
+  // without a format: 5 significant digits and no axis formatter
+  expect(endLabel(byName(buildWith({}), 'UCL'))).toBe('UCL 15');
+  expect(buildWith({}).yAxis[0].axisLabel.formatter).toBeUndefined();
+});
+
+test('rule numbers next to flagged points, all rules of a point, not on narrow charts', () => {
+  const labelled = rows.map((r, i) => (i === 4 ? { ...r, spc_x_rule_1: true, spc_x_rule_4: true } : r));
+  const option = buildControlChartOption({ ...input({ showRuleNumbers: true }), rows: labelled }) as unknown as Option;
+  const labels = (byName(option, 'viscosity').data as { label?: { formatter: string } }[]).map(
+    point => point.label?.formatter,
+  );
+  expect(labels).toEqual([undefined, undefined, undefined, '1', '1,3,4']);
+  const narrow = build({ showRuleNumbers: true }, { width: COMPACT_WIDTH - 1 });
+  expect((byName(narrow, 'viscosity').data as { label?: unknown }[]).every(point => !point.label)).toBe(true);
+  const off = build({ showRuleNumbers: false });
+  expect((byName(off, 'viscosity').data as { label?: unknown }[]).every(point => !point.label)).toBe(true);
+});
+
+test('a fixed Y range grows to the data, so no point or limit is hidden', () => {
+  const option = buildWith({}, { yMin: 8, yMax: 14 });
+  const { min, max } = option.yAxis[0] as { min: (extent: { min: number }) => number; max: (e: { max: number }) => number };
+  expect(min({ min: 9 })).toBe(8);
+  expect(min({ min: 7 })).toBe(7);
+  expect(max({ max: 15 })).toBe(15);
+  expect(max({ max: 13 })).toBe(14);
+  expect(buildWith({}).yAxis[0].min).toBeUndefined();
+});
+
+test('a warning is shown above the chart, next to the note on truncated data', () => {
+  const option = buildWith({ warning: 'This chart mixes 2 values of measurement.', truncatedAt: 5 });
+  expect(option.title?.map(title => title.subtext || title.text)).toEqual([
+    'Showing the latest 5 points',
+    '⚠ This chart mixes 2 values of measurement.',
+  ]);
+  // the plot moves down to make room for the warning line
+  expect(option.grid[0].top).toBe(buildWith({}).grid[0].top + 18);
+  expect(buildWith({}).title).toBeUndefined();
+});

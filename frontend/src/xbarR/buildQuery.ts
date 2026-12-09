@@ -9,6 +9,7 @@ import {
 } from '../shared/options';
 import { aggregateMetrics, subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
 import { tooltipMetrics } from '../shared/tooltip';
+import { titleMetrics } from '../shared/axisTitle';
 import {
   SigmaMethod,
   SPC_XBAR_R_OPERATION,
@@ -56,7 +57,7 @@ export default function buildQuery(formData: SpcXbarRFormData) {
       metrics: valueColumn
         ? uniqueMetrics([
             ...statsMetrics(valueColumn),
-            ...(subgroup ? tooltipMetrics(subgroupTooltipFields(formData, subgroup)) : []),
+            ...(subgroup ? [...tooltipMetrics(subgroupTooltipFields(formData, subgroup)), ...titleMetrics(formData)] : []),
           ])
         : [],
       orderby: subgroup ? [[subgroup, false]] : [],

@@ -1,8 +1,15 @@
 import { GenericDataType } from '@apache-superset/core/common';
 import { t } from '@apache-superset/core/translation';
-import { ChartProps, createSmartDateDetailedFormatter, getColumnLabel, QueryFormColumn } from '@superset-ui/core';
+import {
+  ChartProps,
+  createSmartDateDetailedFormatter,
+  getColumnLabel,
+  getNumberFormatter,
+  QueryFormColumn,
+} from '@superset-ui/core';
 import { SharedFormData, SpcChartProps, SpcRow } from '../types';
 import buildControlChartOption, { ChartPalette, ChartSpec, format, TooltipDetail } from './controlChartOption';
+import { titleFromRows } from './axisTitle';
 import { drillFilters } from './drill';
 import { flagColumns, parseNumber } from './options';
 import { LIST_SEPARATOR, MAX_LISTED, TooltipField, tooltipFields } from './tooltip';
@@ -14,8 +21,30 @@ interface DisplayFormData {
   xPanelShare?: number;
   shadeBaseline?: boolean;
   showZones?: boolean;
+  showRuleNumbers?: boolean;
   lsl?: number | string | null;
   usl?: number | string | null;
+  xAxisTitle?: string | null;
+  yAxisTitle?: string | null;
+  lowerAxisTitle?: string | null;
+  numberFormat?: string | null;
+  unit?: string | null;
+  yAxisMin?: number | string | null;
+  yAxisMax?: number | string | null;
+}
+
+function text(value: string | null | undefined): string | undefined {
+  const trimmed = (value ?? '').trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
+/**
+ * The name of what the chart measures: the one value of the "Y-axis title from column" column in the result, else
+ * `fallback` (the value column's name). The charts name their panels from it, e.g. "Average <name>".
+ */
+export function measureName(chartProps: ChartProps, fallback: string, subgroups: boolean): string {
+  const rows = (chartProps.queriesData[0]?.data ?? []) as SpcRow[];
+  return titleFromRows(chartProps.rawFormData as SharedFormData, rows, subgroups).value ?? fallback;
 }
 
 /** Chart colors from the Superset (Ant Design) theme tokens. */
@@ -90,6 +119,7 @@ export function controlChartProps(
   }));
 
   const labels = xLabels(rows, xLabel, temporal);
+  const numberFormat = text(display.numberFormat);
   // only the subgroup charts group by a time grain; the grain selects all rows of the point's time bucket
   const timeGrain = spec.subgroups && temporal ? display.timeGrainSqla : undefined;
 
@@ -103,7 +133,12 @@ export function controlChartProps(
       rows,
       xLabels: labels,
       details,
-      xAxisTitle: xLabel,
+      xAxisTitle: text(display.xAxisTitle) ?? xLabel,
+      yAxisTitle: text(display.yAxisTitle),
+      lowerAxisTitle: text(display.lowerAxisTitle),
+      numberFormat: numberFormat ? getNumberFormatter(numberFormat) : undefined,
+      unit: text(display.unit),
+      warning: titleFromRows(rawFormData, rows, Boolean(spec.subgroups)).warning,
       width,
       height,
       display: {
@@ -111,8 +146,11 @@ export function controlChartProps(
         upperShare: display.xPanelShare ?? 60,
         shadeBaseline: display.shadeBaseline !== false,
         showZones: display.showZones === true,
+        showRuleNumbers: display.showRuleNumbers !== false,
         lsl: parseNumber(display.lsl),
         usl: parseNumber(display.usl),
+        yMin: parseNumber(display.yAxisMin),
+        yMax: parseNumber(display.yAxisMax),
       },
       palette: paletteFromTheme(theme),
       truncatedAt: rowLimit !== undefined && rows.length >= rowLimit ? rowLimit : undefined,

@@ -1,6 +1,6 @@
 import { t } from '@apache-superset/core/translation';
 import { ControlPanelConfig, sharedControls } from '@superset-ui/chart-controls';
-import { displaySection, limitsSection, signalsSection } from '../shared/controls';
+import { axesSection, displaySection, limitsSection, signalsSection } from '../shared/controls';
 import { SUBGROUP_CONTROL_OVERRIDES, SUBGROUP_WORDS, subgroupQuerySection } from '../shared/subgroup';
 import { tooltipSection } from '../shared/tooltip';
 
@@ -49,6 +49,7 @@ const config: ControlPanelConfig = {
       ],
     ]),
     signalsSection({ prefix: 'xbar', name: 'X̄' }, { prefix: 's', name: t('standard deviation') }),
+    axesSection({ name: t('Standard deviation') }),
     displaySection({ control: 'show_s', name: t('standard deviation'), upperName: t('Averages') }),
   ],
   controlOverrides: SUBGROUP_CONTROL_OVERRIDES,

@@ -24,7 +24,7 @@ type Option = {
   grid: unknown[];
   xAxis: { data: string[]; name: string }[];
   yAxis: { name: string }[];
-  title?: { subtext: string };
+  title?: { subtext: string }[];
   tooltip: { formatter: (params: unknown) => string };
 };
 
@@ -41,7 +41,7 @@ test('X-bar/R: the range panel can be hidden, and truncation counts subgroups', 
   const formData = { x_axis: 'sample', value_column: 'diameter', show_r: false, row_limit: 2 };
   const option = transformProps(chartProps('spc_xbar_r', formData, xbarRows)).echartOptions as Option;
   expect(option.grid).toHaveLength(1);
-  expect(option.title?.subtext).toBe('Showing the latest 2 subgroups');
+  expect(option.title?.[0].subtext).toBe('Showing the latest 2 subgroups');
 });
 
 test('p: a single panel of proportions', () => {

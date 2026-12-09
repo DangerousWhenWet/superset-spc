@@ -1,5 +1,6 @@
 import { buildQueryContext, getColumnLabel, QueryFormColumn } from '@superset-ui/core';
 import { checkedRules, flagColumns, parseNumber, sharedOperationOptions, uniqueColumns } from '../shared/options';
+import { titleColumns } from '../shared/axisTitle';
 import { tooltipColumns, tooltipFields } from '../shared/tooltip';
 import { SPC_XMR_OPERATION, SpcXmrFormData, SpcXmrOperationOptions, toPostProcessingRule } from '../types';
 
@@ -34,7 +35,7 @@ export default function buildQuery(formData: SpcXmrFormData) {
   return buildQueryContext(formData, baseQueryObject => [
     {
       ...baseQueryObject,
-      columns: uniqueColumns([xColumn, valueColumn, ...flagColumns(formData), ...tooltip]),
+      columns: uniqueColumns([xColumn, valueColumn, ...flagColumns(formData), ...tooltip, ...titleColumns(formData)]),
       metrics: undefined,
       orderby: xColumn ? [[xColumn, false]] : [],
       post_processing:

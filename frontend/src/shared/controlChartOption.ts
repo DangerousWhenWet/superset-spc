@@ -24,8 +24,13 @@ export interface ChartDisplay {
   upperShare: number;
   shadeBaseline: boolean;
   showZones: boolean;
+  /** Write the numbers of the broken rules next to the flagged points (not on narrow charts). */
+  showRuleNumbers?: boolean;
   lsl?: number;
   usl?: number;
+  /** Fixed range of the upper panel's Y axis; it grows to show every point and line. */
+  yMin?: number;
+  yMax?: number;
 }
 
 /** One panel of a control chart: which `spc_<column>` result columns it draws, and how. */
@@ -67,6 +72,15 @@ export interface ChartOptionInput {
   details?: TooltipDetail[];
   xLabels: string[];
   xAxisTitle: string;
+  /** Axis titles of the upper and lower panels; the panel names when absent. */
+  yAxisTitle?: string;
+  lowerAxisTitle?: string;
+  /** A d3 number format for the values (replaces the default 5 significant digits, and percent on the p chart). */
+  numberFormat?: (value: number) => string;
+  /** Unit written after the values. */
+  unit?: string;
+  /** A warning above the chart, for example that it mixes measurements. */
+  warning?: string;
   width: number;
   height: number;
   display: ChartDisplay;
@@ -82,6 +96,8 @@ const RULE_NAMES: Record<number, string> = {
 };
 
 const LAYOUT = { top: 28, gap: 34, bottom: 64, left: 64, zoomHeight: 18 };
+/** Height of the warning line above the plot. */
+const WARNING_HEIGHT = 18;
 
 /** Below this width (e.g. a default dashboard tile, or edit mode) the chart drops labels, titles and the zoom slider. */
 export const COMPACT_WIDTH = 420;
@@ -121,14 +137,25 @@ export function format(value: number | null, percent = false): string {
   return Math.abs(value) >= 1000 || Number.isInteger(value) ? String(value) : String(Number(value.toPrecision(5)));
 }
 
+/** How the values of a panel are written: the chart's number format, or `format`; with the unit when asked. */
+function valueFormatter(input: ChartOptionInput, panel: PanelSpec) {
+  return (value: number | null, withUnit = false): string => {
+    if (value === null) return '–';
+    const text = input.numberFormat ? input.numberFormat(value) : format(value, panel.percent);
+    return withUnit && input.unit ? `${text} ${input.unit}` : text;
+  };
+}
+
+type ValueFormatter = ReturnType<typeof valueFormatter>;
+
 /** A line drawn from a per-row column (limits may vary from point to point), labelled at its right end. */
 function limitLine(
   name: string,
   values: (number | null)[],
   axis: number,
-  style: { color: string; dashed: boolean; labelled: boolean; percent?: boolean },
+  style: { color: string; dashed: boolean; labelled: boolean; formatValue?: ValueFormatter },
 ): LineSeriesOption {
-  const { color, dashed, labelled, percent } = style;
+  const { color, dashed, labelled, formatValue } = style;
   return {
     type: 'line',
     name,
@@ -144,18 +171,27 @@ function limitLine(
     emphasis: { disabled: true },
     tooltip: { show: false },
     endLabel: labelled
-      ? { show: true, formatter: ({ value }) => `${name} ${format(num(value as number), percent)}`, color, fontSize: 11 }
+      ? {
+          show: true,
+          formatter: ({ value }) => `${name} ${formatValue ? formatValue(num(value as number), true) : ''}`,
+          color,
+          fontSize: 11,
+        }
       : { show: false },
   };
 }
 
-function pointStyle(row: SpcRow, panel: PanelSpec, excluded: boolean, palette: ChartPalette) {
-  const signals = signalsOf(row, panel);
+function pointStyle(row: SpcRow, panel: PanelSpec, excluded: boolean, palette: ChartPalette, ruleNumbers: boolean) {
+  const signals = signalsOf(row, panel).sort((a, b) => a - b);
   const beyond = signals.includes(1);
   const other = signals.some(rule => rule !== 1);
   const color = beyond ? palette.limit : other ? palette.signal : palette.text;
   return {
     symbolSize: beyond || other ? 9 : 5,
+    ...(ruleNumbers &&
+      signals.length > 0 && {
+        label: { show: true, position: 'top' as const, distance: 4, formatter: signals.join(','), color, fontSize: 10 },
+      }),
     itemStyle: excluded
       ? { color: palette.background, borderColor: color, borderWidth: 2 }
       : { color, borderColor: color, borderWidth: 1 },
@@ -164,6 +200,7 @@ function pointStyle(row: SpcRow, panel: PanelSpec, excluded: boolean, palette: C
 
 function dataSeries(panel: PanelSpec, axis: number, input: ChartOptionInput, markExcluded: boolean): LineSeriesOption {
   const { palette, rows } = input;
+  const ruleNumbers = input.display.showRuleNumbers === true && input.width >= COMPACT_WIDTH;
   return {
     type: 'line',
     name: panel.name,
@@ -176,7 +213,7 @@ function dataSeries(panel: PanelSpec, axis: number, input: ChartOptionInput, mar
     lineStyle: { color: palette.text, width: 1.5 },
     data: rows.map(row => ({
       value: num(row[panel.column]),
-      ...pointStyle(row, panel, markExcluded && bool(row.spc_excluded), palette),
+      ...pointStyle(row, panel, markExcluded && bool(row.spc_excluded), palette, ruleNumbers),
     })),
   };
 }
@@ -205,14 +242,14 @@ function baselineBand(flags: boolean[], axis: number, bandAxis: number, color: s
 
 function specLines(input: ChartOptionInput, labelled: boolean): LineSeriesOption[] {
   const { lsl, usl } = input.display;
-  const { percent } = input.spec.upper;
+  const formatValue = valueFormatter(input, input.spec.upper);
   return [
     [t('LSL'), lsl],
     [t('USL'), usl],
   ]
     .filter((spec): spec is [string, number] => typeof spec[1] === 'number')
     .map(([name, value]) =>
-      limitLine(name, input.rows.map(() => value), 0, { color: input.palette.spec, dashed: true, labelled, percent }),
+      limitLine(name, input.rows.map(() => value), 0, { color: input.palette.spec, dashed: true, labelled, formatValue }),
     )
     .map(series => ({ ...series, lineStyle: { ...series.lineStyle, type: [2, 3] } }));
 }
@@ -243,14 +280,18 @@ function tooltipFormatter(input: ChartOptionInput, showLower: boolean) {
     const index = first?.dataIndex;
     const row = index === undefined ? undefined : input.rows[index];
     if (index === undefined || !row) return '';
-    const value = (panel: PanelSpec, suffix = '') => format(num(row[`${panel.column}${suffix}`]), panel.percent);
+    const value = (panel: PanelSpec, suffix = '', withUnit = false) =>
+      escapeHtml(valueFormatter(input, panel)(num(row[`${panel.column}${suffix}`]), withUnit));
+    const unit = input.unit ? ` ${escapeHtml(input.unit)}` : '';
     const lines = [
       `<b>${escapeHtml(input.xLabels[index])}</b>`,
-      `${escapeHtml(upper.name)}: <b>${value(upper)}</b>`,
-      `${t('CL')} ${value(upper, '_cl')} · ${t('UCL')} ${value(upper, '_ucl')} · ${t('LCL')} ${value(upper, '_lcl')}`,
+      `${escapeHtml(upper.name)}: <b>${value(upper, '', true)}</b>`,
+      `${t('CL')} ${value(upper, '_cl')} · ${t('UCL')} ${value(upper, '_ucl')} · ${t('LCL')} ${value(upper, '_lcl')}${unit}`,
     ];
     if (input.spec.showSize) lines.push(`${t('n')} = ${format(num(row.spc_n))}`);
-    if (lower && showLower) lines.push(`${escapeHtml(lower.name)}: ${value(lower)} (${t('UCL')} ${value(lower, '_ucl')})`);
+    if (lower && showLower) {
+      lines.push(`${escapeHtml(lower.name)}: ${value(lower, '', true)} (${t('UCL')} ${value(lower, '_ucl', true)})`);
+    }
     (input.details ?? []).forEach(detail =>
       lines.push(`${escapeHtml(detail.label)}: ${escapeHtml(detail.format(row[detail.key]))}`),
     );
@@ -281,12 +322,51 @@ function margins(input: ChartOptionInput, endLabels: string[]) {
 function panelLines(panel: PanelSpec, axis: number, input: ChartOptionInput, labelled: boolean): LineSeriesOption[] {
   const column = (suffix: string) => input.rows.map(row => num(row[`${panel.column}${suffix}`]));
   const { limit, textSecondary } = input.palette;
-  const { percent } = panel;
+  const formatValue = valueFormatter(input, panel);
   return [
-    limitLine(t('UCL'), column('_ucl'), axis, { color: limit, dashed: true, labelled, percent }),
-    limitLine(t('CL'), column('_cl'), axis, { color: textSecondary, dashed: false, labelled, percent }),
-    limitLine(t('LCL'), column('_lcl'), axis, { color: limit, dashed: true, labelled, percent }),
+    limitLine(t('UCL'), column('_ucl'), axis, { color: limit, dashed: true, labelled, formatValue }),
+    limitLine(t('CL'), column('_cl'), axis, { color: textSecondary, dashed: false, labelled, formatValue }),
+    limitLine(t('LCL'), column('_lcl'), axis, { color: limit, dashed: true, labelled, formatValue }),
   ];
+}
+
+/** The Y-axis title of a panel: the title given, or the panel name; with the unit. */
+function axisTitle(input: ChartOptionInput, panel: PanelSpec, title: string | undefined): string {
+  const name = title || panel.name;
+  return input.unit ? `${name} (${input.unit})` : name;
+}
+
+/** A fixed Y range that grows to the data: ECharts passes the extent of all series on the axis. */
+function yRange(display: ChartDisplay) {
+  const { yMin, yMax } = display;
+  return {
+    ...(yMin !== undefined && { min: ({ min }: { min: number }) => Math.min(yMin, min) }),
+    ...(yMax !== undefined && { max: ({ max }: { max: number }) => Math.max(yMax, max) }),
+  };
+}
+
+/** Notes above the chart: the note on truncated data (right), and a warning (left). */
+function titles(input: ChartOptionInput) {
+  const { palette } = input;
+  const notes = [];
+  if (input.truncatedAt) {
+    notes.push({
+      text: '',
+      subtext: t('Showing the latest %s %s', input.truncatedAt, input.spec.pointsWord ?? t('points')),
+      right: 8,
+      top: 0,
+      subtextStyle: { color: palette.textSecondary, fontSize: 11 },
+    });
+  }
+  if (input.warning) {
+    notes.push({
+      text: `⚠ ${input.warning}`,
+      left: 8,
+      top: 0,
+      textStyle: { color: palette.limit, fontSize: 12, fontWeight: 'bold' as const },
+    });
+  }
+  return notes.length > 0 ? notes : undefined;
 }
 
 /**
@@ -303,14 +383,16 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
     ...panels.flatMap(panel =>
       ['_ucl', '_cl', '_lcl'].map(
         suffix =>
-          `${t('UCL')} ${format(lastValue(rows.map(row => num(row[`${panel.column}${suffix}`]))), panel.percent)}`,
+          `${t('UCL')} ${valueFormatter(input, panel)(lastValue(rows.map(row => num(row[`${panel.column}${suffix}`]))), true)}`,
       ),
     ),
     ...[display.lsl, display.usl]
       .filter((value): value is number => typeof value === 'number')
-      .map(value => `${t('LSL')} ${format(value, spec.upper.percent)}`),
+      .map(value => `${t('LSL')} ${valueFormatter(input, spec.upper)(value, true)}`),
   ];
-  const layout = margins(input, endLabels);
+  const margin = margins(input, endLabels);
+  // a warning gets its own line above the plot
+  const layout = { ...margin, top: margin.top + (input.warning ? WARNING_HEIGHT : 0) };
 
   const usable = Math.max(input.height - layout.top - layout.bottom - (lower ? layout.gap : 0), 60);
   const upperHeight = lower ? Math.round((usable * display.upperShare) / 100) : usable;
@@ -368,13 +450,17 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
         ...axisCommon,
         axisLabel: {
           ...axisCommon.axisLabel,
-          ...(panel.percent && { formatter: (value: number) => format(value, true) }),
+          // a fixed range that grew to the data ends on an uneven value, close to the last regular tick
+          hideOverlap: true,
+          ...((panel.percent || input.numberFormat) && {
+            formatter: (value: number) => valueFormatter(input, panel)(value),
+          }),
         },
         type: 'value',
         gridIndex: index,
         scale: index === 0,
-        min: index === 0 ? undefined : 0,
-        name: compact ? '' : panel.name,
+        ...(index === 0 ? yRange(display) : { min: 0 }),
+        name: compact ? '' : axisTitle(input, panel, index === 0 ? input.yAxisTitle : input.lowerAxisTitle),
         nameLocation: 'middle',
         nameGap: 48,
         nameTextStyle: { color: palette.textSecondary },
@@ -397,15 +483,7 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
         ? []
         : [{ type: 'slider', xAxisIndex: axes, height: LAYOUT.zoomHeight, bottom: 6, textStyle: { color: palette.textSecondary } }]),
     ],
-    title: input.truncatedAt
-      ? {
-          text: '',
-          subtext: t('Showing the latest %s %s', input.truncatedAt, spec.pointsWord ?? t('points')),
-          right: 8,
-          top: 0,
-          subtextStyle: { color: palette.textSecondary, fontSize: 11 },
-        }
-      : undefined,
+    title: titles(input),
     series,
   };
 }

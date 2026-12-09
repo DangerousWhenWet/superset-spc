@@ -3,6 +3,8 @@ import {
   ControlPanelSectionConfig,
   ControlPanelsContainerProps,
   ControlSetItem,
+  D3_FORMAT_DOCS,
+  D3_FORMAT_OPTIONS,
   sharedControls,
 } from '@superset-ui/chart-controls';
 
@@ -213,6 +215,79 @@ export function signalsSection(upper: { prefix: string; name: string }, lower?: 
   return { label: t('Signals (Western Electric rules)'), expanded: false, controlSetRows: rows };
 }
 
+const textControl = (name: string, label: string, description: string) => ({
+  name,
+  config: { type: 'TextControl', label, description, default: '', renderTrigger: true },
+});
+
+function yRangeDescription(percent: boolean): string {
+  return t(
+    'Optional. A fixed range of the upper panel, so that charts of the same measurement use the same scale%s. The ' +
+      'range grows when a point, a limit or a specification limit is outside it, so that no point is hidden.',
+    percent ? t(' (a proportion: 0.05 for 5%%)') : '',
+  );
+}
+
+/**
+ * The Axes section: axis titles (empty keeps the default title), the Y-axis title from a column, the number format and
+ * unit of the values, and a fixed Y-axis range. All are optional.
+ */
+export function axesSection(lower?: { name: string }, percent = false): ControlPanelSectionConfig {
+  const rows: ControlSetItem[][] = [
+    [
+      textControl('x_axis_title', t('X-axis title'), t('Leave empty to use the name of the x-axis column.')),
+      textControl('y_axis_title', t('Y-axis title'), t('Leave empty to use the name of the values.')),
+    ],
+  ];
+  if (lower) {
+    rows.push([
+      textControl('lower_axis_title', t('%s panel title', lower.name), t('Leave empty to use "%s".', lower.name)),
+    ]);
+  }
+  rows.push(
+    [
+      {
+        name: 'y_axis_title_column',
+        config: optionalColumn(
+          t('Y-axis title from column'),
+          t(
+            'Optional. A column that names what is measured, for example `measurement` in a table with one row per ' +
+              'measured value. When the chart shows one value of the column (for example with a filter on it), ' +
+              'that value is the Y-axis title. When it shows more than one, the chart shows a warning: limits from ' +
+              'different measurements together are wrong.',
+          ),
+          () => true,
+        ),
+      },
+    ],
+    [
+      {
+        name: 'number_format',
+        config: {
+          type: 'SelectControl',
+          freeForm: true,
+          clearable: true,
+          label: t('Number format'),
+          default: null,
+          renderTrigger: true,
+          choices: D3_FORMAT_OPTIONS,
+          description: `${t(
+            'Format of the values on the axis, in the tooltip and on the limit labels. Leave empty for 5 ' +
+              'significant digits%s.',
+            percent ? t(' (percentages on this chart)') : '',
+          )} ${D3_FORMAT_DOCS}`,
+        },
+      },
+      textControl('unit', t('Unit'), t('Optional. Shown after the values and in the Y-axis title, for example "mm".')),
+    ],
+    [
+      numberControl('y_axis_min', t('Y-axis minimum'), yRangeDescription(percent), { renderTrigger: true }),
+      numberControl('y_axis_max', t('Y-axis maximum'), yRangeDescription(percent), { renderTrigger: true }),
+    ],
+  );
+  return { label: t('Axes'), expanded: false, controlSetRows: rows };
+}
+
 /** The Display section (render only): lower panel toggle and height share, shading, zones, specification limits. */
 export function displaySection(lower?: { control: string; name: string; upperName: string }): ControlPanelSectionConfig {
   const specDescription = t(
@@ -275,6 +350,18 @@ export function displaySection(lower?: { control: string; name: string; upperNam
             default: false,
             renderTrigger: true,
             description: t('Draw the zone lines the Western Electric rules 2 and 3 refer to.'),
+          },
+        },
+      ],
+      [
+        {
+          name: 'show_rule_numbers',
+          config: {
+            type: 'CheckboxControl',
+            label: t('Show rule numbers'),
+            default: true,
+            renderTrigger: true,
+            description: t('Write the numbers of the rules a point breaks next to it, for example "1" or "2,4".'),
           },
         },
       ],

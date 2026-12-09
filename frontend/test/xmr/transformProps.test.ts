@@ -22,7 +22,7 @@ type Option = {
   grid: unknown[];
   xAxis: { data: string[] }[];
   yAxis: { name: string }[];
-  title?: { subtext: string };
+  title?: { subtext: string }[];
   series: { name: string; lineStyle?: { color?: string } }[];
 };
 
@@ -47,7 +47,7 @@ test('display controls and defaults for charts saved before they existed', () =>
 
 test('notes when the row limit cut off older points', () => {
   const props = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity', row_limit: 2 }));
-  expect((props.echartOptions as Option).title?.subtext).toBe('Showing the latest 2 points');
+  expect((props.echartOptions as Option).title?.[0].subtext).toBe('Showing the latest 2 points');
 });
 
 test('formats temporal x values as dates', () => {
@@ -74,4 +74,24 @@ test('drill to detail: the context-menu hook is passed on, and each point filter
   const { onContextMenu: hook, pointFilters } = transformProps(props);
   expect(hook).toBe(onContextMenu);
   expect(pointFilters?.(1)).toEqual([{ col: 'batch', op: '==', val: 2, formattedVal: '2' }]);
+});
+
+test('title from a column: one value names the panel, several give a warning; formats and titles pass through', () => {
+  const formData = {
+    x_column: 'batch', value_column: 'value', y_axis_title_column: 'measurement', unit: 'cP', number_format: '.2f',
+    x_axis_title: 'Batch number',
+  };
+  const one = transformProps(chartProps(formData, { data: rows.map(r => ({ ...r, measurement: 'Viscosity' })) }));
+  const option = one.echartOptions as Option & { xAxis: { name: string }[]; title?: unknown };
+  expect(option.yAxis[0].name).toBe('Viscosity (cP)');
+  expect(option.xAxis[1].name).toBe('Batch number');
+  expect(option.title).toBeUndefined();
+  const mixed = transformProps(
+    chartProps(formData, { data: rows.map((r, i) => ({ ...r, measurement: i ? 'Viscosity' : 'Density' })) }),
+  );
+  const mixedOption = mixed.echartOptions as Option;
+  expect(mixedOption.yAxis[0].name).toBe('value (cP)');
+  expect(mixedOption.title).toEqual([
+    expect.objectContaining({ text: '⚠ This chart mixes 2 values of measurement. Filter it to one value.' }),
+  ]);
 });

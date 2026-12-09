@@ -1,5 +1,6 @@
 import { getColumnLabel, getMetricLabel, QueryFormColumn, QueryFormMetric } from '@superset-ui/core';
 import { SharedFormData, SharedOperationOptions, SpcBaseline, SpcExclude, WecoRule } from '../types';
+import { titleDetails } from './axisTitle';
 import { tooltipFields } from './tooltip';
 
 const WECO_RULES: WecoRule[] = [1, 2, 3, 4];
@@ -71,7 +72,9 @@ export function sharedOperationOptions(
   const x = getColumnLabel(xColumn);
   const baseline = baselineOption(formData);
   const exclude = excludeOption(formData);
-  const details = tooltipFields(formData, subgroups, x).map(field => field.key);
+  const details = [
+    ...new Set([...tooltipFields(formData, subgroups, x).map(field => field.key), ...titleDetails(formData, subgroups)]),
+  ].filter(key => key !== x);
   return { x, ...(baseline && { baseline }), ...(exclude && { exclude }), ...(details.length > 0 && { details }) };
 }
 
