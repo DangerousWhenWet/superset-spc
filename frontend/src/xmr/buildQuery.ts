@@ -1,5 +1,12 @@
 import { buildQueryContext, getColumnLabel, QueryFormColumn } from '@superset-ui/core';
-import { checkedRules, flagColumns, parseNumber, sharedOperationOptions, uniqueColumns } from '../shared/options';
+import {
+  checkedRules,
+  flagColumns,
+  parseNumber,
+  sharedOperationOptions,
+  specColumns,
+  uniqueColumns,
+} from '../shared/options';
 import { titleColumns } from '../shared/axisTitle';
 import { tooltipColumns, tooltipFields } from '../shared/tooltip';
 import { SPC_XMR_OPERATION, SpcXmrFormData, SpcXmrOperationOptions, toPostProcessingRule } from '../types';
@@ -24,7 +31,7 @@ export function operationOptions(
 
 /**
  * Raw-records query, newest first, limited to the latest `row_limit` points; the backend `spc_xmr` operation re-sorts
- * them by x and computes limits and signals. The tooltip columns are selected too, and copied to the result.
+ * them by x and computes limits and signals. The spec and tooltip columns are selected too, and copied to the result.
  *
  * `metrics` is left undefined on purpose: an empty metrics list makes Superset GROUP BY every selected column, which
  * would silently merge identical readings.
@@ -35,7 +42,14 @@ export default function buildQuery(formData: SpcXmrFormData) {
   return buildQueryContext(formData, baseQueryObject => [
     {
       ...baseQueryObject,
-      columns: uniqueColumns([xColumn, valueColumn, ...flagColumns(formData), ...tooltip, ...titleColumns(formData)]),
+      columns: uniqueColumns([
+        xColumn,
+        valueColumn,
+        ...flagColumns(formData),
+        ...Object.values(specColumns(formData)),
+        ...tooltip,
+        ...titleColumns(formData),
+      ]),
       metrics: undefined,
       orderby: xColumn ? [[xColumn, false]] : [],
       post_processing:

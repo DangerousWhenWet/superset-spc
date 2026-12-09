@@ -43,9 +43,20 @@ test('builds a two-panel chart labelled from the controls, themed from Superset'
 test('display controls and defaults for charts saved before they existed', () => {
   const single = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity', show_mr: false }));
   expect((single.echartOptions as Option).grid).toHaveLength(1);
-  const withSpecs = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity', lsl: '33.5', usl: 35 }));
+  const specRows = rows.map(r => ({ ...r, spc_lsl: 33.5, spc_usl: 35 }));
+  const withSpecs = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity' }, { data: specRows }));
   const names = (withSpecs.echartOptions as Option).series.map(s => s.name);
   expect(names).toEqual(expect.arrayContaining(['LSL', 'USL']));
+});
+
+test('a warning when the capability uses limits from points with signals', () => {
+  const warned = (signals: number) => {
+    const data = rows.map(r => ({ ...r, spc_cpk: 1.2, spc_capability_signals: signals }));
+    const props = transformProps(chartProps({ x_column: 'batch', value_column: 'viscosity' }, { data }));
+    return JSON.stringify((props.echartOptions as Option).title);
+  };
+  expect(warned(2)).toContain('Capability is not reliable: the points of the limits have signals (2)');
+  expect(warned(0)).not.toContain('Capability is not reliable');
 });
 
 test('notes when the row limit cut off older points', () => {

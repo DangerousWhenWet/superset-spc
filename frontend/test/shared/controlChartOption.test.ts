@@ -131,8 +131,6 @@ test('optional zone and specification lines', () => {
   const zones = build({ showZones: true }).series.filter(s => s.name?.toString().includes('σ'));
   expect(zones.map(s => s.name)).toEqual(['+1σ', '−1σ', '+2σ', '−2σ']);
   expect(zones[0].data?.[0]).toBeCloseTo(13); // 12 + (15 - 12) / 3
-  const specs = build({ lsl: 8, usl: 16 }).series.filter(s => s.name === 'LSL' || s.name === 'USL');
-  expect(specs.map(s => [s.name, s.data?.[0], s.lineStyle?.color])).toEqual([['LSL', 8, 'SPEC'], ['USL', 16, 'SPEC']]);
 });
 
 test('tooltip names the value, limits and signals in words', () => {
@@ -141,13 +139,6 @@ test('tooltip names the value, limits and signals in words', () => {
   expect(html).toContain('UCL 15');
   expect(html).toContain('Rule 1: beyond the control limits');
   expect(build().tooltip.formatter([{ dataIndex: 1 }])).toContain('Excluded from the limit calculation');
-});
-
-test('the right margin fits the longest end label', () => {
-  const short = build().grid[0].right;
-  const long = build({ lsl: 1234567.25 }).grid[0].right; // "LSL 1234567.25" is longer than "UCL 3.27"
-  expect(long).toBeGreaterThan(short);
-  expect(short).toBeLessThan(96);
 });
 
 test('narrow charts drop labels, titles and the zoom slider, and keep slim margins', () => {
@@ -319,4 +310,33 @@ test('limits summary of subgroups: sigma from the averages, and the limits of th
     'X̄ 74 [73.9866, 74.0134]   R 0.02 [0, 0.04] at n = 5   σ̂ 0.01   limits from all subgroups' +
       '   ·   Showing the latest 4 subgroups',
   );
+});
+
+test('spec lines come from the rows: they step where the spec changed, and the target is solid', () => {
+  const withSpec = rows.map((r, index) => ({ ...r, spc_lsl: 8, spc_usl: index < 3 ? 16 : 17, spc_target: 12 }));
+  const option = buildWith({ rows: withSpec });
+  const specs = option.series.filter(s => ['LSL', 'USL', 'Target'].includes(String(s.name)));
+  expect(specs.map(s => [s.name, s.data, s.lineStyle?.color, s.step])).toEqual([
+    ['LSL', [8, 8, 8, 8, 8], 'SPEC', 'middle'],
+    ['USL', [16, 16, 16, 17, 17], 'SPEC', 'middle'],
+    ['Target', [12, 12, 12, 12, 12], 'SPEC', 'middle'],
+  ]);
+  expect(specs.map(s => s.lineStyle?.type)).toEqual([[2, 3], [2, 3], 'solid']);
+  expect(option.tooltip.formatter([{ dataIndex: 3 }])).toContain('LSL 8 · USL 17 · Target 12');
+  // no spec columns, no lines
+  expect(build().series.map(s => s.name)).not.toContain('LSL');
+});
+
+test('the limits summary shows the capability of the result', () => {
+  const withCapability = rows.map(r => ({ ...r, spc_lsl: 8, spc_cp: 1.4023, spc_cpk: 1.3641, spc_pp: null, spc_ppk: 1.1 }));
+  const [summary] = buildWith({ rows: withCapability }, { showSummary: true }).title ?? [];
+  expect(summary.text).toContain('   Cp 1.40  Cpk 1.36  Ppk 1.10   limits from');
+  expect(JSON.stringify(build().series)).not.toContain('Cpk');
+});
+
+test('the right margin fits the longest end label', () => {
+  const short = build().grid[0].right;
+  const long = buildWith({ rows: rows.map(r => ({ ...r, spc_lsl: 1234567.25 })) }).grid[0].right; // "LSL 1234567.25"
+  expect(long).toBeGreaterThan(short);
+  expect(short).toBeLessThan(96);
 });

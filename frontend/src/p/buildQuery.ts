@@ -7,7 +7,7 @@ import {
   uniqueColumns,
   uniqueMetrics,
 } from '../shared/options';
-import { subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
+import { specMetrics, subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
 import { tooltipMetrics } from '../shared/tooltip';
 import { titleMetrics } from '../shared/axisTitle';
 import { SPC_P_OPERATION, SpcPFormData, SpcPOperationOptions, toPostProcessingRule } from '../types';
@@ -43,6 +43,7 @@ export default function buildQuery(formData: SpcPFormData) {
       metrics: uniqueMetrics([
         nonconforming,
         inspected,
+        ...specMetrics(formData),
         ...(subgroup ? [...tooltipMetrics(subgroupTooltipFields(formData, subgroup)), ...titleMetrics(formData)] : []),
       ]),
       orderby: subgroup ? [[subgroup, false]] : [],

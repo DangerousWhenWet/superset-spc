@@ -1,5 +1,5 @@
 import { getColumnLabel, getMetricLabel, QueryFormColumn, QueryFormMetric } from '@superset-ui/core';
-import { SharedFormData, SharedOperationOptions, SpcBaseline, SpcExclude, WecoRule } from '../types';
+import { SharedFormData, SharedOperationOptions, SpcBaseline, SpcExclude, SpcSpec, WecoRule } from '../types';
 import { titleDetails } from './axisTitle';
 import { tooltipFields } from './tooltip';
 
@@ -60,6 +60,49 @@ function excludeOption(formData: SharedFormData): SpcExclude | undefined {
   return undefined;
 }
 
+/** The spec controls, and the names of the spec values in the query result of a subgroup chart. */
+const SPEC_NAMES = ['lsl', 'usl', 'target'] as const;
+export type SpecName = (typeof SPEC_NAMES)[number];
+export const SPEC_METRIC_LABELS: Record<SpecName, string> = {
+  lsl: '__spc_lsl',
+  usl: '__spc_usl',
+  target: '__spc_target',
+};
+
+/** The spec columns the chart reads, by name (only those that are set). */
+export function specColumns(formData: SharedFormData): Partial<Record<SpecName, QueryFormColumn>> {
+  return Object.fromEntries(
+    SPEC_NAMES.map(name => [name, formData[`${name}_column`]]).filter(([, column]) => column),
+  ) as Partial<Record<SpecName, QueryFormColumn>>;
+}
+
+/** True when the chart has a spec limit (typed or from a column): then it shows the capability. */
+export function hasSpecLimit(formData: SharedFormData): boolean {
+  const columns = specColumns(formData);
+  return (
+    parseNumber(formData.lsl) !== undefined ||
+    parseNumber(formData.usl) !== undefined ||
+    columns.lsl !== undefined ||
+    columns.usl !== undefined
+  );
+}
+
+/**
+ * The `spec` option: typed values, and the columns that hold the spec of each row. On a subgroup chart, the query
+ * aggregates each spec column per subgroup (labelled by SPEC_METRIC_LABELS).
+ */
+export function specOption(formData: SharedFormData, subgroups: boolean): SpcSpec | undefined {
+  const spec: SpcSpec = {};
+  const columns = specColumns(formData);
+  SPEC_NAMES.forEach(name => {
+    const value = parseNumber(formData[name]);
+    if (value !== undefined) spec[name] = value;
+    const column = columns[name];
+    if (column) spec[`${name}_column`] = subgroups ? SPEC_METRIC_LABELS[name] : getColumnLabel(column);
+  });
+  return Object.keys(spec).length > 0 ? spec : undefined;
+}
+
 /**
  * The options every operation shares (x, baseline, exclude, details), from the Limits and Tooltip controls; unset ones
  * are omitted. `subgroups`: the chart is a subgroup chart, which also has tooltip metrics.
@@ -72,10 +115,17 @@ export function sharedOperationOptions(
   const x = getColumnLabel(xColumn);
   const baseline = baselineOption(formData);
   const exclude = excludeOption(formData);
+  const spec = specOption(formData, subgroups);
   const details = [
     ...new Set([...tooltipFields(formData, subgroups, x).map(field => field.key), ...titleDetails(formData, subgroups)]),
   ].filter(key => key !== x);
-  return { x, ...(baseline && { baseline }), ...(exclude && { exclude }), ...(details.length > 0 && { details }) };
+  return {
+    x,
+    ...(baseline && { baseline }),
+    ...(exclude && { exclude }),
+    ...(details.length > 0 && { details }),
+    ...(spec && { spec }),
+  };
 }
 
 /** Flag columns the baseline or exclusion reads, which the query must also return. */

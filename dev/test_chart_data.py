@@ -364,3 +364,49 @@ def test_overview_of_50_series_of_500_points_is_fast(client):
     elapsed = time.perf_counter() - started
     assert sum(row['spc_points'] for row in result['data']) == 25000
     assert elapsed < 5, f'the overview query took {elapsed:.1f} s'
+
+
+def _assert_frames_match(result, expected, key):
+    assert result['colnames'] == list(expected.columns)
+    assert len(result['data']) == len(expected)
+    for row, (_, want) in zip(result['data'], expected.iterrows()):
+        mismatches = {k: (row[k], want[k]) for k in expected.columns if not _same_cell(row[k], _plain(want[k]))}
+        assert not mismatches, f'{key} {want[key]}: {mismatches}'
+
+
+def test_xmr_spec_columns_and_capability_match_local(client):
+    options = {'value': 'value', 'x': 'measured_at', 'baseline': {'mode': 'column', 'column': 'trial'},
+               'spec': {'lsl_column': 'lsl', 'usl_column': 'usl', 'target': 2.5}}
+    payload = {
+        'datasource': {'id': _dataset(client, 'measurements'), 'type': 'table'},
+        'force': True,
+        'queries': [{
+            'columns': ['measured_at', 'value', 'lsl', 'usl', 'trial'],
+            'filters': [{'col': 'measurement', 'op': '==', 'val': 'thickness_D'}],
+            'orderby': [['measured_at', False]],
+            'row_limit': 10000,
+            'post_processing': [{'operation': 'spc_xmr', 'options': options}],
+        }],
+        'result_format': 'json',
+        'result_type': 'full',
+    }
+    result = client.request('POST', '/api/v1/chart/data', payload)['result'][0]
+    data = pd.read_csv(io.StringIO(measurements_csv()), parse_dates=['measured_at'])
+    expected = spc_xmr(data[data['measurement'] == 'thickness_D'], **options)
+    _assert_frames_match(result, expected, 'measured_at')
+    assert {'spc_lsl', 'spc_usl', 'spc_target', 'spc_cp', 'spc_cpk', 'spc_pp', 'spc_ppk'} <= set(result['colnames'])
+    assert result['data'][-1]['spc_cpk'] > 0
+
+
+def test_xbar_r_spec_with_the_std_stat_gives_pp_from_postgres(client):
+    metrics = [*RING_METRICS, _metric('diameter', 'STDDEV_SAMP', '__spc_std')]
+    options = {'stats': {**XBAR_R_STATS, 'std': '__spc_std'}, 'x': 'sample', 'baseline': {'mode': 'first_n', 'n': 25},
+               'spec': {'lsl': 73.95, 'usl': 74.05}}
+    result = aggregated(client, 'pistonrings', 'sample', metrics, operation='spc_xbar_r', options=options)
+    rings = pd.read_csv(DATASETS / 'pistonrings.csv')
+    local = rings.groupby('sample')['diameter'].agg(__spc_n='count', __spc_mean='mean', __spc_min='min',
+                                                    __spc_max='max', __spc_std='std').reset_index()
+    _assert_frames_match(result, spc_xbar_r(local, **options), 'sample')
+    overall = rings['diameter'].std(ddof=1)
+    mean = rings['diameter'].mean()
+    assert result['data'][0]['spc_ppk'] == pytest.approx(min(74.05 - mean, mean - 73.95) / (3 * overall))

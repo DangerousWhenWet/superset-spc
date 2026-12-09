@@ -40,6 +40,9 @@ All charts can do these tasks:
   center line and the limits of each panel, the process sigma (σ̂) that the limits use, and the points that the limits
   come from. To lock the limits, copy the center line and σ̂ into "Known center" and "Known sigma". If the subgroup
   sizes are different, the line gives the limits of the most frequent size ("at n = 5").
+- Draw the spec limits and a target, as typed values or from columns. A column gives each point the spec of its time,
+  so a spec change does not change the past. With a spec limit, the XmR, X̄-R and X̄-S charts show Cp, Cpk, Pp and
+  Ppk in the line above the chart, and a warning if the points of the limits have signals.
 - Set the axis titles, a number format and a unit. The Y-axis title can come from a column, for example `measurement`
   in a table with one row per measured value: with a filter on one measurement, the title is that measurement. If the
   chart shows more than one value of the column, it shows a warning, because limits from different measurements

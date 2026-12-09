@@ -23,8 +23,6 @@ interface DisplayFormData {
   showZones?: boolean;
   showRuleNumbers?: boolean;
   showLimitsSummary?: boolean;
-  lsl?: number | string | null;
-  usl?: number | string | null;
   xAxisTitle?: string | null;
   yAxisTitle?: string | null;
   lowerAxisTitle?: string | null;
@@ -100,6 +98,21 @@ export function detailFormatter(field: TooltipField, temporal: boolean): Tooltip
 }
 
 /**
+ * The warnings above the chart, in one line: the one of the y-axis title column, and a warning when the points that
+ * the limits come from have signals while the chart shows the capability (it describes a stable process only).
+ */
+function warnings(titleWarning: string | undefined, rows: SpcRow[]): string | undefined {
+  const signals = Math.max(0, ...rows.map(row => (typeof row.spc_capability_signals === 'number' ? row.spc_capability_signals : 0)));
+  const hasCapability = rows.some(row => typeof row.spc_cpk === 'number' && Number.isFinite(row.spc_cpk));
+  const capability =
+    hasCapability && signals > 0
+      ? t('Capability is not reliable: the points of the limits have signals (%s)', signals)
+      : undefined;
+  const all = [titleWarning, capability].filter((warning): warning is string => Boolean(warning));
+  return all.length > 0 ? all.join('   ⚠ ') : undefined;
+}
+
+/**
  * Chart props for any SPC chart: rows from the operation's result, x labels, display settings from the controls, and
  * colors from the theme. `showLower` is the chart's own lower-panel toggle (absent counts as shown).
  */
@@ -148,7 +161,7 @@ export function controlChartProps(
       lowerAxisTitle: text(display.lowerAxisTitle),
       numberFormat: numberFormat ? getNumberFormatter(numberFormat) : undefined,
       unit: text(display.unit),
-      warning: titleFromRows(rawFormData, rows, Boolean(spec.subgroups)).warning,
+      warning: warnings(titleFromRows(rawFormData, rows, Boolean(spec.subgroups)).warning, rows),
       known: knownValues(rawFormData),
       width,
       height,
@@ -159,8 +172,6 @@ export function controlChartProps(
         showZones: display.showZones === true,
         showRuleNumbers: display.showRuleNumbers !== false,
         showSummary: display.showLimitsSummary !== false,
-        lsl: parseNumber(display.lsl),
-        usl: parseNumber(display.usl),
         yMin: parseNumber(display.yAxisMin),
         yMax: parseNumber(display.yAxisMax),
       },

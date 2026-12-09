@@ -62,8 +62,13 @@ export type SharedFormData = QueryFormData & {
   x_panel_share?: number;
   shade_baseline?: boolean;
   show_zones?: boolean;
+  // Specification (the query reads them; not the p chart's capability)
   lsl?: NumberText;
   usl?: NumberText;
+  target?: NumberText;
+  lsl_column?: QueryFormColumn | null;
+  usl_column?: QueryFormColumn | null;
+  target_column?: QueryFormColumn | null;
 };
 
 export type SpcXmrFormData = SharedFormData & {
@@ -147,6 +152,16 @@ export type SpcBaseline =
 
 export type SpcExclude = { column: string } | { x: string[] };
 
+/** Spec limits and target: typed values, and query columns with a value for each row (see superset_spc.spec). */
+export interface SpcSpec {
+  lsl?: number;
+  usl?: number;
+  target?: number;
+  lsl_column?: string;
+  usl_column?: string;
+  target_column?: string;
+}
+
 /** Options every backend operation accepts (see superset_spc.common.validate_shared). */
 export interface SharedOperationOptions {
   x?: string;
@@ -154,6 +169,7 @@ export interface SharedOperationOptions {
   exclude?: SpcExclude;
   /** Result columns copied for the tooltip (tooltip columns and metrics). */
   details?: string[];
+  spec?: SpcSpec;
 }
 
 /** Options of the backend `spc_xmr` operation (see superset_spc.operations.spc_xmr). */
@@ -167,7 +183,8 @@ export interface SpcXmrOperationOptions extends SharedOperationOptions {
 
 /** Options of the backend `spc_xbar_r` operation (see superset_spc.operations.spc_xbar_r). */
 export interface SpcXbarROperationOptions extends SharedOperationOptions {
-  stats: { n: string; mean: string; min: string; max: string };
+  /** `std` is optional: with it, the backend also gives Pp and Ppk. */
+  stats: { n: string; mean: string; min: string; max: string; std?: string };
   center?: number;
   sigma?: number;
   sigma_method?: SigmaMethod;

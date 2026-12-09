@@ -12,7 +12,8 @@ instead of PyPI.
 
 Release [spc-core](https://github.com/DangerousWhenWet/spc/blob/main/RELEASING.md) first when this release needs a
 new spc-core, and widen the `spc-core` requirement in `backend/pyproject.toml` if it is a new minor version (0.x
-minor versions may break the API, hence the `<0.2`-style upper bound).
+minor versions may break the API, hence the `<0.2`-style upper bound). A lower bound on a development version
+(`>=0.1.1.dev0`) becomes the release version (`>=0.1.1`).
 
 spc-core's RELEASING.md explains wheels, sdists, twine and API tokens, and the one-time setup (PyPI account, token,
 the `~/.venvs/release` tool virtualenv) is the same for both packages. PyPI never accepts the same version twice, so

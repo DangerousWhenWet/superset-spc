@@ -50,3 +50,13 @@ test('a tooltip metric that repeats a count metric is not requested twice', () =
   ]);
   expect(operation({ tooltip_metrics: [bad, 'max_line'] }).options.details).toEqual(['SUM(defective)', 'max_line']);
 });
+
+test('spec: the p chart draws spec limits too', () => {
+  const { metrics } = query({ usl_column: 'max_rate', usl: 0.1 });
+  expect(metrics).toEqual(
+    expect.arrayContaining([
+      { expressionType: 'SIMPLE', column: { column_name: 'max_rate' }, aggregate: 'MIN', label: '__spc_usl' },
+    ]),
+  );
+  expect(operation({ usl_column: 'max_rate', usl: 0.1 }).options.spec).toEqual({ usl: 0.1, usl_column: '__spc_usl' });
+});

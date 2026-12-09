@@ -28,8 +28,6 @@ export interface ChartDisplay {
   showRuleNumbers?: boolean;
   /** A line above the plot with the center lines, limits and sigma (not on narrow charts). */
   showSummary?: boolean;
-  lsl?: number;
-  usl?: number;
   /** Fixed range of the upper panel's Y axis; it grows to show every point and line. */
   yMin?: number;
   yMax?: number;
@@ -188,6 +186,8 @@ function limitLine(
     lineStyle: { color, width: 1.5, type: dashed ? [6, 4] : 'solid' },
     emphasis: { disabled: true },
     tooltip: { show: false },
+    // end labels of lines close together (e.g. the center line and the target) move apart instead of overlapping
+    labelLayout: { moveOverlap: 'shiftY' },
     endLabel: labelled
       ? {
           show: true,
@@ -258,18 +258,33 @@ function baselineBand(flags: boolean[], axis: number, bandAxis: number, color: s
   };
 }
 
+/** The spec lines of the result: the column of each, its name, and whether it is a limit (dotted) or the target. */
+const SPEC_LINES = [
+  { column: 'spc_lsl', name: t('LSL'), limit: true },
+  { column: 'spc_usl', name: t('USL'), limit: true },
+  { column: 'spc_target', name: t('Target'), limit: false },
+];
+
+/** The spec lines that the rows have a value for. */
+function specColumnsIn(rows: SpcRow[]) {
+  return SPEC_LINES.filter(({ column }) => rows.some(row => num(row[column]) !== null));
+}
+
+/**
+ * The spec limits (dotted) and the target (solid, thin), from the values of each row: if the spec changed, the line
+ * steps, and each point is compared with the spec of its time.
+ */
 function specLines(input: ChartOptionInput, labelled: boolean): LineSeriesOption[] {
-  const { lsl, usl } = input.display;
   const formatValue = valueFormatter(input, input.spec.upper);
-  return [
-    [t('LSL'), lsl],
-    [t('USL'), usl],
-  ]
-    .filter((spec): spec is [string, number] => typeof spec[1] === 'number')
-    .map(([name, value]) =>
-      limitLine(name, input.rows.map(() => value), 0, { color: input.palette.spec, dashed: true, labelled, formatValue }),
-    )
-    .map(series => ({ ...series, lineStyle: { ...series.lineStyle, type: [2, 3] } }));
+  return specColumnsIn(input.rows).map(({ column, name, limit }) => {
+    const series = limitLine(name, input.rows.map(row => num(row[column])), 0, {
+      color: input.palette.spec,
+      dashed: true,
+      labelled,
+      formatValue,
+    });
+    return { ...series, lineStyle: { ...series.lineStyle, type: limit ? [2, 3] : 'solid', width: limit ? 1.5 : 1 } };
+  });
 }
 
 function zoneLines(input: ChartOptionInput): LineSeriesOption[] {
@@ -306,6 +321,10 @@ function tooltipFormatter(input: ChartOptionInput, showLower: boolean) {
       `${escapeHtml(upper.name)}: <b>${value(upper, '', true)}</b>`,
       `${t('CL')} ${value(upper, '_cl')} · ${t('UCL')} ${value(upper, '_ucl')} · ${t('LCL')} ${value(upper, '_lcl')}${unit}`,
     ];
+    const spec = specColumnsIn([row]).map(
+      ({ column, name }) => `${name} ${escapeHtml(valueFormatter(input, upper)(num(row[column])))}`,
+    );
+    if (spec.length > 0) lines.push(spec.join(' · ') + unit);
     if (input.spec.showSize) lines.push(`${t('n')} = ${format(num(row.spc_n))}`);
     if (lower && showLower) {
       lines.push(`${escapeHtml(lower.name)}: ${value(lower, '', true)} (${t('UCL')} ${value(lower, '_ucl', true)})`);
@@ -443,9 +462,22 @@ function limitsSource(input: ChartOptionInput): string {
   return [source, ...knownParts].filter(Boolean).join(', ');
 }
 
+/** The capability indices of the result (the same in each row of a series), e.g. "Cp 1.40  Cpk 1.36  Pp 1.15  Ppk 1.12". */
+function capabilitySummary(input: ChartOptionInput): string | undefined {
+  const row = input.rows[input.rows.length - 1];
+  if (!row) return undefined;
+  const indices = [
+    [t('Cp'), num(row.spc_cp)],
+    [t('Cpk'), num(row.spc_cpk)],
+    [t('Pp'), num(row.spc_pp)],
+    [t('Ppk'), num(row.spc_ppk)],
+  ].filter((index): index is [string, number] => index[1] !== null);
+  return indices.length > 0 ? indices.map(([name, value]) => `${name} ${value.toFixed(2)}`).join('  ') : undefined;
+}
+
 /**
  * One line with the limits: for each drawn panel the center line, then the LCL and UCL in brackets; the process sigma
- * the limits use; and where the limits come from. With different subgroup sizes the limits differ by subgroup: the
+ * the limits use; the capability, with a spec limit; and where the limits come from. With different subgroup sizes the limits differ by subgroup: the
  * line gives those of the most frequent size.
  */
 function limitsSummary(input: ChartOptionInput, lower: PanelSpec | undefined): string | undefined {
@@ -467,6 +499,8 @@ function limitsSummary(input: ChartOptionInput, lower: PanelSpec | undefined): s
     const sigma = ((ucl - cl) / 3) * (spec.sigmaHat === 'averages' ? Math.sqrt(n ?? 1) : 1);
     parts.push(`σ̂ ${summaryNumber(input, spec.upper, sigma)}`);
   }
+  const capability = capabilitySummary(input);
+  if (capability) parts.push(capability);
   const source = limitsSource(input);
   if (source) parts.push(source);
   return parts.join('   ');
@@ -489,9 +523,9 @@ export default function buildControlChartOption(input: ChartOptionInput): EChart
           `${t('UCL')} ${valueFormatter(input, panel)(lastValue(rows.map(row => num(row[`${panel.column}${suffix}`]))), true)}`,
       ),
     ),
-    ...[display.lsl, display.usl]
-      .filter((value): value is number => typeof value === 'number')
-      .map(value => `${t('LSL')} ${valueFormatter(input, spec.upper)(value, true)}`),
+    ...specColumnsIn(rows).map(
+      ({ column, name }) => `${name} ${valueFormatter(input, spec.upper)(lastValue(rows.map(row => num(row[column]))), true)}`,
+    ),
   ];
   const margin = margins(input, endLabels);
   const summary = compact || !display.showSummary ? undefined : limitsSummary(input, lower);

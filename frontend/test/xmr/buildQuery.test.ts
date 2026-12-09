@@ -132,3 +132,13 @@ test('a Y-axis title column is selected and copied to the result', () => {
   expect(buildQuery(data).queries[0].columns).toEqual(['batch', 'viscosity', 'measurement', 'serial']);
   expect(operationOptions(data)?.details).toEqual(['measurement', 'serial']);
 });
+
+test('spec: typed values and the spec columns, which the query selects for each row', () => {
+  const [query] = buildQuery({ ...formData, lsl: '33', usl: 36, target_column: 'nominal', usl_column: 'usl' }).queries;
+  expect(query.columns).toEqual(['batch', 'viscosity', 'usl', 'nominal']);
+  const [rule] = query.post_processing ?? [];
+  const { options } = rule as unknown as { options: Record<string, unknown> };
+  expect(options.spec).toEqual({ lsl: 33, usl: 36, usl_column: 'usl', target_column: 'nominal' });
+  const [plainRule] = buildQuery(formData).queries[0].post_processing ?? [];
+  expect((plainRule as unknown as { options: Record<string, unknown> }).options).not.toHaveProperty('spec');
+});

@@ -47,6 +47,8 @@ All operations can do these tasks:
 - Use known values instead of calculated values.
 - Exclude points that have a known special cause from the limit calculation.
 - Calculate separate limits for each series, when `groupby` columns split the data into series.
+- Add the spec limits and target of each row (`spec`: typed values or columns), and on the XmR, X̄-R and X̄-S charts
+  Cp, Cpk, Pp and Ppk with the spec limits of the latest row. spc-core calculates them (`spc_core.capability`).
 
 `spc_overview` makes an XmR chart for each value of its `series` column, and returns one row for each series: the
 status, the signals among the latest points, the latest value, the limits, Cpk, and the latest points for a small
