@@ -286,3 +286,15 @@ def test_drill_to_detail_selects_the_rows_of_a_point(client):
                                                   'val': int(hour.tz_localize('UTC').timestamp() * 1000)})
     assert sorted(row['diameter'] for row in by_hour) == sorted(in_hour['diameter'])
     assert len(_drill_rows(client, 'viscosity', {'col': 'batch', 'op': '==', 'val': 4})) == 1
+
+
+def test_y_axis_title_column_through_superset(client):
+    # the chart plugin's title metrics (shared/axisTitle.ts) on a custom SQL column with two values: A for samples 1-20
+    label = "CASE WHEN sample <= 20 THEN 'A' ELSE 'B' END"
+    metrics = RING_METRICS + [{'expressionType': 'SQL', 'sqlExpression': f'{aggregate}({label})', 'label': name}
+                              for aggregate, name in (('MIN', '__title_min'), ('MAX', '__title_max'))]
+    options = {'stats': XBAR_R_STATS, 'x': 'sample', 'details': ['__title_min', '__title_max']}
+    result = aggregated(client, 'pistonrings', 'sample', metrics, operation='spc_xbar_r', options=options)
+    assert result['colnames'][:3] == ['sample', '__title_min', '__title_max']
+    titles = {row['sample']: (row['__title_min'], row['__title_max']) for row in result['data']}
+    assert titles == {sample: ('A', 'A') if sample <= 20 else ('B', 'B') for sample in range(1, 41)}

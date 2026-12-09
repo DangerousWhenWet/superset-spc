@@ -29,6 +29,13 @@ All charts can do these tasks:
   you can also add metrics, for example the first time of the subgroup.
 - Show the dataset rows of a point: on a dashboard, right-click the point, then select "Drill to detail by". For a
   subgroup chart, these are all rows of the subgroup. Users need the Superset permission for drill to detail.
+- Show the numbers of the broken rules next to the flagged points, for example "1,3".
+- Set the axis titles, a number format and a unit. The Y-axis title can come from a column, for example `measurement`
+  in a table with one row per measured value: with a filter on one measurement, the title is that measurement. If the
+  chart shows more than one value of the column, it shows a warning, because limits from different measurements
+  together are wrong.
+- Set a fixed Y-axis range, so that charts of the same measurement use the same scale. The range grows when a point or
+  a limit is outside it, so that no point is hidden.
 
 ## Components
 
@@ -112,6 +119,9 @@ metrics that you select.
 On the subgroup charts, the tooltip columns use `STRING_AGG`, in the PostgreSQL form. Thus they work only on PostgreSQL
 and databases that accept the same SQL. A calculated column of the dataset cannot be a tooltip column on these charts;
 use a custom SQL column with the same expression.
+
+The Y-axis title from a column uses `MIN` and `MAX` of the column on the subgroup charts. Use a text column: PostgreSQL
+has no `MIN` for a boolean column.
 
 ## Releases
 

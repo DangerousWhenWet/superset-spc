@@ -9,6 +9,7 @@ import {
 } from '../shared/options';
 import { aggregateMetrics, subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
 import { tooltipMetrics } from '../shared/tooltip';
+import { titleMetrics } from '../shared/axisTitle';
 import {
   SPC_XBAR_S_OPERATION,
   SpcXbarSFormData,
@@ -61,7 +62,7 @@ export default function buildQuery(formData: SpcXbarSFormData) {
       metrics: valueColumn
         ? uniqueMetrics([
             ...statsMetrics(valueColumn),
-            ...(subgroup ? tooltipMetrics(subgroupTooltipFields(formData, subgroup)) : []),
+            ...(subgroup ? [...tooltipMetrics(subgroupTooltipFields(formData, subgroup)), ...titleMetrics(formData)] : []),
           ])
         : [],
       orderby: subgroup ? [[subgroup, false]] : [],

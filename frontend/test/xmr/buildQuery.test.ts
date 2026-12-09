@@ -126,3 +126,9 @@ test('tooltip columns are selected and sent to the operation as details', () => 
   expect(operationOptions(data)?.details).toEqual(['serial', 'operator']);
   expect(operationOptions(formData)).not.toHaveProperty('details');
 });
+
+test('a Y-axis title column is selected and copied to the result', () => {
+  const data = { ...formData, y_axis_title_column: 'measurement', tooltip_columns: ['measurement', 'serial'] };
+  expect(buildQuery(data).queries[0].columns).toEqual(['batch', 'viscosity', 'measurement', 'serial']);
+  expect(operationOptions(data)?.details).toEqual(['measurement', 'serial']);
+});

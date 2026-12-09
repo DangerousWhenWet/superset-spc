@@ -1,6 +1,6 @@
 import { t } from '@apache-superset/core/translation';
 import { ChartProps, getColumnLabel, QueryFormColumn } from '@superset-ui/core';
-import { controlChartProps } from '../shared/transform';
+import { controlChartProps, measureName } from '../shared/transform';
 import { SpcChartProps } from '../types';
 
 /** Chart props from the `spc_xmr` result; form data arrives camelCased here (xColumn, showMr). */
@@ -10,7 +10,7 @@ export default function transformProps(chartProps: ChartProps): SpcChartProps {
     valueColumn?: QueryFormColumn;
     showMr?: boolean;
   };
-  const valueLabel = valueColumn ? getColumnLabel(valueColumn) : '';
+  const valueLabel = measureName(chartProps, valueColumn ? getColumnLabel(valueColumn) : '', false);
   const spec = {
     upper: { column: 'spc_x', name: valueLabel || t('X'), markExcluded: true },
     // a moving range spans two points: it is part of the baseline only when both are

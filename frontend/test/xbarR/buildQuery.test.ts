@@ -84,3 +84,12 @@ test('tooltip columns become lists of each subgroup, except grouped columns; too
   ]);
   expect(operation(formData).options.details).toEqual(['serial', 'good', 'operators']);
 });
+
+test('a Y-axis title column adds its MIN and MAX per subgroup, copied to the result', () => {
+  const { metrics } = query({ y_axis_title_column: 'measurement' });
+  expect(metrics?.slice(4).map(metric => (typeof metric === 'string' ? metric : metric.label))).toEqual([
+    '__title_min',
+    '__title_max',
+  ]);
+  expect(operation({ y_axis_title_column: 'measurement' }).options.details).toEqual(['__title_min', '__title_max']);
+});

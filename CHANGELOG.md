@@ -6,8 +6,11 @@ options or chart settings.
 
 ## Unreleased
 
-- Drill to detail: on a dashboard, right-click a point to see its dataset rows (for a subgroup chart, all rows of the subgroup; for a
-  time grain, all rows of the time period).
+- Axes settings: X-axis, Y-axis and lower panel titles; the Y-axis title from a column, with a warning when the chart
+  mixes values of the column; a number format and a unit; a fixed Y-axis range that grows to the data.
+- Rule numbers next to the flagged points (Display setting, on by default).
+- Drill to detail: on a dashboard, right-click a point to see its dataset rows (for a subgroup chart, all rows of the
+  subgroup; for a time grain, all rows of the time period).
 - Tooltip settings: columns to show in the tooltip of each point (all charts), and metrics (subgroup charts). On a
   subgroup chart, a tooltip column shows the different values in the subgroup. The operations accept a `details` option:
   columns to copy to the result.

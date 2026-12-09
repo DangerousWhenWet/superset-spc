@@ -45,7 +45,17 @@ export type SharedFormData = QueryFormData & {
   // Tooltip (tooltip_metrics on the subgroup charts only)
   tooltip_columns?: QueryFormColumn[] | null;
   tooltip_metrics?: QueryFormMetric[] | null;
+  // Axes (render only, except the title column, which the query reads)
+  x_axis_title?: string | null;
+  y_axis_title?: string | null;
+  lower_axis_title?: string | null;
+  y_axis_title_column?: QueryFormColumn | null;
+  number_format?: string | null;
+  unit?: string | null;
+  y_axis_min?: NumberText;
+  y_axis_max?: NumberText;
   // Display (render only)
+  show_rule_numbers?: boolean;
   x_panel_share?: number;
   shade_baseline?: boolean;
   show_zones?: boolean;
