@@ -1,5 +1,5 @@
 import { t } from '@apache-superset/core/translation';
-import { ChartMetadata, ChartPlugin } from '@superset-ui/core';
+import { Behavior, ChartMetadata, ChartPlugin } from '@superset-ui/core';
 import buildQuery from './buildQuery';
 import controlPanel from './controlPanel';
 import transformProps from './transformProps';
@@ -8,6 +8,7 @@ import thumbnail from '../images/xbar-r.png';
 import thumbnailDark from '../images/xbar-r-dark.png';
 
 const metadata = new ChartMetadata({
+  behaviors: [Behavior.DrillToDetail],
   category: t('Evolution'),
   description: t(
     'Averages and ranges (X̄-R) control chart for measurements taken in subgroups, such as a few parts per lot or ' +

@@ -3,12 +3,14 @@ import { t } from '@apache-superset/core/translation';
 import { ChartProps, createSmartDateDetailedFormatter, getColumnLabel, QueryFormColumn } from '@superset-ui/core';
 import { SharedFormData, SpcChartProps, SpcRow } from '../types';
 import buildControlChartOption, { ChartPalette, ChartSpec, format, TooltipDetail } from './controlChartOption';
+import { drillFilters } from './drill';
 import { flagColumns, parseNumber } from './options';
 import { LIST_SEPARATOR, MAX_LISTED, TooltipField, tooltipFields } from './tooltip';
 
 /** Display controls as transformProps receives them (camelCased; absent on charts saved before a control existed). */
 interface DisplayFormData {
   rowLimit?: number | string;
+  timeGrainSqla?: string;
   xPanelShare?: number;
   shadeBaseline?: boolean;
   showZones?: boolean;
@@ -68,7 +70,7 @@ export function controlChartProps(
   xColumn: QueryFormColumn | undefined,
   showLower: boolean | undefined,
 ): SpcChartProps {
-  const { width, height, formData, queriesData, theme } = chartProps;
+  const { width, height, formData, queriesData, theme, hooks } = chartProps;
   const display = formData as DisplayFormData;
   const query = queriesData[0] ?? {};
   const rows = (query.data ?? []) as SpcRow[];
@@ -87,13 +89,19 @@ export function controlChartProps(
     format: detailFormatter(field, isTemporal(field.key)),
   }));
 
+  const labels = xLabels(rows, xLabel, temporal);
+  // only the subgroup charts group by a time grain; the grain selects all rows of the point's time bucket
+  const timeGrain = spec.subgroups && temporal ? display.timeGrainSqla : undefined;
+
   return {
     width,
     height,
+    onContextMenu: hooks?.onContextMenu,
+    pointFilters: index => drillFilters(xColumn, rows[index]?.[xLabel], labels[index] ?? '', timeGrain),
     echartOptions: buildControlChartOption({
       spec,
       rows,
-      xLabels: xLabels(rows, xLabel, temporal),
+      xLabels: labels,
       details,
       xAxisTitle: xLabel,
       width,

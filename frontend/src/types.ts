@@ -1,5 +1,7 @@
 import type { EChartsCoreOption } from 'echarts/core';
 import {
+  BinaryQueryObjectFilterClause,
+  HandlerFunction,
   PostProcessingRule,
   QueryFormColumn,
   QueryFormData,
@@ -183,4 +185,8 @@ export interface SpcChartProps {
   width: number;
   height: number;
   echartOptions: EChartsCoreOption;
+  /** Superset's context-menu hook (drill to detail); absent where the chart has no context menu. */
+  onContextMenu?: HandlerFunction;
+  /** The drill-to-detail filters of the point at a row index. */
+  pointFilters?: (index: number) => BinaryQueryObjectFilterClause[];
 }

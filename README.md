@@ -27,6 +27,8 @@ All charts can do these tasks:
 - Show more columns in the tooltip of each point, for example serial numbers or an operator, to identify the parts
   behind a signal. On the subgroup charts, the tooltip lists the different values in the subgroup (the first 10), and
   you can also add metrics, for example the first time of the subgroup.
+- Show the dataset rows of a point: on a dashboard, right-click the point, then select "Drill to detail by". For a
+  subgroup chart, these are all rows of the subgroup. Users need the Superset permission for drill to detail.
 
 ## Components
 
