@@ -205,3 +205,16 @@ test('rule 1 on the lower panel is named after the panel', () => {
   const option = buildControlChartOption({ ...input(), rows: flagged }) as unknown as Option;
   expect(option.tooltip.formatter([{ dataIndex: 2 }])).toContain('Moving range above its upper limit');
 });
+
+test('tooltip shows the details below the values, escaped', () => {
+  const withSerials = rows.map((r, index) => ({ ...r, serial: index === 3 ? 'SN<4>' : `SN${index + 1}` }));
+  const option = buildControlChartOption({
+    ...input(),
+    rows: withSerials,
+    details: [{ key: 'serial', label: 'serial "no."', format: value => `[${String(value)}]` }],
+  }) as unknown as Option;
+  const html = option.tooltip.formatter([{ dataIndex: 3 }]);
+  expect(html).toContain('serial &#34;no.&#34;: [SN&#60;4&#62;]');
+  expect(html.indexOf('serial')).toBeGreaterThan(html.indexOf('Moving range'));
+  expect(html.indexOf('serial')).toBeLessThan(html.indexOf('Rule 1'));
+});

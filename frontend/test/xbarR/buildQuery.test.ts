@@ -1,4 +1,4 @@
-import { AdhocColumn } from '@superset-ui/core';
+import { AdhocColumn, AdhocMetric } from '@superset-ui/core';
 import buildQuery, { STATS } from '../../src/xbarR/buildQuery';
 import { SpcXbarRFormData } from '../../src/types';
 
@@ -62,4 +62,25 @@ test('sends no operation and no metrics until subgroup and value are chosen', ()
 test('flag columns are grouped by as well', () => {
   const { columns } = query({ baseline_mode: 'column', baseline_column: 'trial' });
   expect(columns?.slice(1)).toEqual(['trial']);
+});
+
+test('tooltip columns become lists of each subgroup, except grouped columns; tooltip metrics are added', () => {
+  const count: AdhocMetric = { expressionType: 'SQL', sqlExpression: 'COUNT(DISTINCT operator)', label: 'operators' };
+  const formData = {
+    tooltip_columns: ['serial', 'good'],
+    tooltip_metrics: [count],
+    exclude_mode: 'column' as const,
+    exclude_column: 'good',
+  };
+  const { columns, metrics } = query(formData);
+  expect(columns?.slice(1)).toEqual(['good']);
+  expect(metrics?.slice(4)).toEqual([
+    {
+      expressionType: 'SQL',
+      sqlExpression: `STRING_AGG(DISTINCT CAST("serial" AS TEXT), ', ' ORDER BY CAST("serial" AS TEXT))`,
+      label: 'serial',
+    },
+    count,
+  ]);
+  expect(operation(formData).options.details).toEqual(['serial', 'good', 'operators']);
 });

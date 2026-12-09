@@ -118,6 +118,9 @@ def test_non_numeric_values_become_missing():
     ({'value': 'viscosity', 'sigma': -1}, 'sigma must be a finite positive number'),
     ({'value': 'viscosity', 'x_rules': [5]}, '`x_rules`'),
     ({'value': 'viscosity', 'x': 'batch', 'groupby': ['batch']}, 'distinct'),
+    ({'value': 'viscosity', 'details': ['nope']}, '`details` must name columns'),
+    ({'value': 'viscosity', 'details': 'batch'}, '`details` must be a list'),
+    ({'value': 'viscosity', 'details': [3]}, '`details` must be a list'),
 ])
 def test_bad_options_raise_clear_errors(options, message):
     with pytest.raises(ValueError, match=message):
@@ -206,3 +209,39 @@ def test_x_values_that_do_not_fit_the_x_column_are_rejected(baseline):
     df = _query_result().assign(day=pd.date_range('2026-01-01', periods=len(VISCOSITY), freq='D'))
     with pytest.raises(ValueError, match='cannot be compared with the x column'):
         spc_xmr(df, value='viscosity', x='day' if baseline['end'] == 'soon' else 'batch', baseline=baseline)
+
+
+def _with_serials():
+    return _query_result(shuffle=True).assign(serial=lambda df: [f'SN-{b:03d}' for b in df['batch']],
+                                              operator=lambda df: ['A' if b % 2 else 'B' for b in df['batch']])
+
+
+def test_details_are_copied_after_x_in_the_rows_order():
+    out = spc_xmr(_with_serials(), value='viscosity', x='batch', details=['serial', 'operator'])
+    assert list(out.columns[:3]) == ['batch', 'serial', 'operator']
+    assert out['serial'].tolist() == [f'SN-{b:03d}' for b in range(1, 11)]
+    assert out['operator'].tolist() == ['A', 'B'] * 5
+    pd.testing.assert_frame_equal(out.drop(columns=['batch', 'serial', 'operator']), _expected(VISCOSITY))
+
+
+def test_details_skip_columns_already_passed_through_and_repeats():
+    out = spc_xmr(_with_serials(), value='viscosity', x='batch', details=['batch', 'serial', 'serial', 'viscosity'])
+    assert list(out.columns[:3]) == ['batch', 'serial', 'viscosity']
+    assert out['viscosity'].tolist() == out['spc_x'].tolist()
+
+
+def test_no_details_and_empty_details_give_the_same_result():
+    pd.testing.assert_frame_equal(spc_xmr(_with_serials(), value='viscosity', x='batch', details=[]),
+                                  spc_xmr(_with_serials(), value='viscosity', x='batch'))
+
+
+def test_details_with_groupby_stay_with_their_rows():
+    df = _two_lines().assign(serial=lambda d: d['line'] + d['batch'].astype(str))
+    out = spc_xmr(df, value='viscosity', x='batch', groupby=['line'], details=['serial'])
+    assert list(out.columns[:3]) == ['line', 'batch', 'serial']
+    assert (out['serial'] == out['line'] + out['batch'].astype(str)).all()
+
+
+def test_details_must_not_use_the_result_prefix():
+    with pytest.raises(ValueError, match='must not start with'):
+        spc_xmr(_query_result().assign(spc_note='x'), value='viscosity', details=['spc_note'])

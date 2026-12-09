@@ -39,3 +39,14 @@ test('sends the spc_p operation with the metric labels', () => {
 test('sends no operation until both metrics are chosen', () => {
   expect(query({ inspected_metric: undefined })).toMatchObject({ metrics: [bad], post_processing: [] });
 });
+
+test('a tooltip metric that repeats a count metric is not requested twice', () => {
+  const { metrics } = query({ tooltip_metrics: [bad, 'max_line'], tooltip_columns: ['batch_id'] });
+  expect(metrics?.map(metric => (typeof metric === 'string' ? metric : metric.label))).toEqual([
+    'SUM(defective)',
+    'count',
+    'batch_id',
+    'max_line',
+  ]);
+  expect(operation({ tooltip_metrics: [bad, 'max_line'] }).options.details).toEqual(['SUM(defective)', 'max_line']);
+});

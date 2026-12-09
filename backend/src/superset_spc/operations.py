@@ -11,9 +11,11 @@ Every operation accepts the shared options (see common.validate_shared):
        either bound optional; needs `x`) | {"mode": "column", "column": "<boolean column>"}
     exclude: points left out of the limit calculation but still plotted, e.g. known special causes:
        {"column": "<boolean column>"} | {"x": [<x values>]} (needs `x`)
-The result starts with the groupby columns and `x` (when given), followed by the chart's columns prefixed with `spc_`,
-including spc_baseline (point used for limits), spc_excluded (left out by `exclude`) and spc_any_signal. The prefix
-keeps them from colliding with the dataset's own column names.
+    details: query columns copied to the result unchanged, e.g. serial numbers or operators shown in the chart's
+       tooltip. On the subgroup charts these are per-subgroup aggregates (e.g. a list of the subgroup's serials).
+The result starts with the groupby columns, `x` (when given) and the details, followed by the chart's columns prefixed
+with `spc_`, including spc_baseline (point used for limits), spc_excluded (left out by `exclude`) and spc_any_signal.
+The prefix keeps them from colliding with the dataset's own column names.
 '''
 from typing import Dict, Iterable, List, Optional
 
@@ -29,8 +31,8 @@ XBAR_S_STATS = ('n', 'mean', 'std')
 
 
 def spc_xmr(df: pd.DataFrame, *, value: str, x: Optional[str] = None, groupby: Optional[List[str]] = None,
-            baseline: Optional[dict] = None, exclude: Optional[dict] = None, center: Optional[float] = None,
-            sigma: Optional[float] = None, x_rules: Iterable[int] = (1, 2, 3, 4),
+            baseline: Optional[dict] = None, exclude: Optional[dict] = None, details: Optional[List[str]] = None,
+            center: Optional[float] = None, sigma: Optional[float] = None, x_rules: Iterable[int] = (1, 2, 3, 4),
             mr_rules: Iterable[int] = (1,)) -> pd.DataFrame:
     '''
     XmR chart over raw records, one individual value per row.
@@ -45,7 +47,8 @@ def spc_xmr(df: pd.DataFrame, *, value: str, x: Optional[str] = None, groupby: O
     Chart columns: x, x_cl, x_ucl, x_lcl, x_rule_<k>..., mr, mr_cl, mr_ucl, mr_lcl, mr_rule_<k>..., baseline, excluded,
     any_signal (each prefixed with `spc_`).
     '''
-    shared = validate_shared('spc_xmr', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude)
+    shared = validate_shared('spc_xmr', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude,
+                             details=details)
     require_columns('spc_xmr', df, 'value', [value])
     x_rules, mr_rules = validate_rules('spc_xmr', 'x_rules', x_rules), validate_rules('spc_xmr', 'mr_rules', mr_rules)
 
@@ -77,7 +80,8 @@ def _subgroup_rows(operation: str, df: pd.DataFrame, stats: Dict[str, str], name
 
 def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = None,
                groupby: Optional[List[str]] = None, baseline: Optional[dict] = None, exclude: Optional[dict] = None,
-               center: Optional[float] = None, sigma: Optional[float] = None, sigma_method: str = 'mvlue',
+               details: Optional[List[str]] = None, center: Optional[float] = None, sigma: Optional[float] = None,
+               sigma_method: str = 'mvlue',
                xbar_rules: Iterable[int] = (1, 2, 3, 4), r_rules: Iterable[int] = (1,)) -> pd.DataFrame:
     '''
     X-bar/R chart over one row per subgroup, as SQL aggregates it (e.g. GROUP BY lot, or by hour of a timestamp).
@@ -93,7 +97,8 @@ def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
     baseline, excluded, any_signal (each prefixed with `spc_`). Limits vary with each subgroup's size.
     '''
     df = _subgroup_rows('spc_xbar_r', df, stats, XBAR_R_STATS)
-    shared = validate_shared('spc_xbar_r', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude)
+    shared = validate_shared('spc_xbar_r', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude,
+                             details=details)
     xbar_rules = validate_rules('spc_xbar_r', 'xbar_rules', xbar_rules)
     r_rules = validate_rules('spc_xbar_r', 'r_rules', r_rules)
 
@@ -107,7 +112,8 @@ def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
 
 def spc_xbar_s(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = None,
                groupby: Optional[List[str]] = None, baseline: Optional[dict] = None, exclude: Optional[dict] = None,
-               center: Optional[float] = None, sigma: Optional[float] = None, sigma_method: str = 'mvlue',
+               details: Optional[List[str]] = None, center: Optional[float] = None, sigma: Optional[float] = None,
+               sigma_method: str = 'mvlue',
                xbar_rules: Iterable[int] = (1, 2, 3, 4), s_rules: Iterable[int] = (1,)) -> pd.DataFrame:
     '''
     X-bar/S chart over one row per subgroup, as SQL aggregates it (e.g. GROUP BY lot, or by hour of a timestamp).
@@ -125,7 +131,8 @@ def spc_xbar_s(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
     baseline, excluded, any_signal (each prefixed with `spc_`). Limits vary with each subgroup's size.
     '''
     df = _subgroup_rows('spc_xbar_s', df, stats, XBAR_S_STATS)
-    shared = validate_shared('spc_xbar_s', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude)
+    shared = validate_shared('spc_xbar_s', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude,
+                             details=details)
     xbar_rules = validate_rules('spc_xbar_s', 'xbar_rules', xbar_rules)
     s_rules = validate_rules('spc_xbar_s', 's_rules', s_rules)
 
@@ -139,7 +146,8 @@ def spc_xbar_s(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
 
 def spc_p(df: pd.DataFrame, *, nonconforming: str, inspected: str, x: Optional[str] = None,
           groupby: Optional[List[str]] = None, baseline: Optional[dict] = None, exclude: Optional[dict] = None,
-          p: Optional[float] = None, rules: Iterable[int] = (1, 2, 3, 4)) -> pd.DataFrame:
+          details: Optional[List[str]] = None, p: Optional[float] = None,
+          rules: Iterable[int] = (1, 2, 3, 4)) -> pd.DataFrame:
     '''
     p chart over one row per subgroup: how many items were nonconforming out of how many were inspected.
 
@@ -155,7 +163,8 @@ def spc_p(df: pd.DataFrame, *, nonconforming: str, inspected: str, x: Optional[s
     require_columns('spc_p', df, 'nonconforming', [nonconforming])
     require_columns('spc_p', df, 'inspected', [inspected])
     df = df[pd.to_numeric(df[inspected], errors='coerce') > 0]
-    shared = validate_shared('spc_p', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude)
+    shared = validate_shared('spc_p', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude,
+                             details=details)
     p_rules = validate_rules('spc_p', 'rules', rules)
 
     def compute(part: pd.DataFrame, mask: np.ndarray) -> pd.DataFrame:

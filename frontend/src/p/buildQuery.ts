@@ -1,6 +1,14 @@
 import { buildQueryContext, getMetricLabel, QueryFormColumn, QueryFormMetric } from '@superset-ui/core';
-import { checkedRules, flagColumns, parseNumber, sharedOperationOptions, uniqueColumns } from '../shared/options';
-import { subgroupColumn } from '../shared/subgroup';
+import {
+  checkedRules,
+  flagColumns,
+  parseNumber,
+  sharedOperationOptions,
+  uniqueColumns,
+  uniqueMetrics,
+} from '../shared/options';
+import { subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
+import { tooltipMetrics } from '../shared/tooltip';
 import { SPC_P_OPERATION, SpcPFormData, SpcPOperationOptions, toPostProcessingRule } from '../types';
 
 export function operationOptions(
@@ -13,7 +21,7 @@ export function operationOptions(
   return {
     nonconforming: getMetricLabel(nonconforming),
     inspected: getMetricLabel(inspected),
-    ...sharedOperationOptions(formData, subgroup),
+    ...sharedOperationOptions(formData, subgroup, true),
     rules: checkedRules(formData, 'p'),
     ...(p !== undefined && { p }),
   };
@@ -31,7 +39,11 @@ export default function buildQuery(formData: SpcPFormData) {
     {
       ...baseQueryObject,
       columns: uniqueColumns([subgroup, ...flagColumns(formData)]),
-      metrics: [nonconforming, inspected].filter((metric): metric is QueryFormMetric => Boolean(metric)),
+      metrics: uniqueMetrics([
+        nonconforming,
+        inspected,
+        ...(subgroup ? tooltipMetrics(subgroupTooltipFields(formData, subgroup)) : []),
+      ]),
       orderby: subgroup ? [[subgroup, false]] : [],
       post_processing:
         subgroup && nonconforming && inspected

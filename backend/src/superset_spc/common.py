@@ -3,7 +3,7 @@ Plumbing shared by the post-processing operations: option validation, which rows
 output (passed-through query columns, then the chart's columns prefixed with `spc_`).
 '''
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, List, Optional, Sequence
+from typing import Any, Callable, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -50,11 +50,16 @@ class Shared:
     groupby: List[str]
     baseline: dict
     exclude: Optional[dict]
+    details: Tuple[str, ...] = ()
 
     @property
     def passed_through(self) -> List[str]:
-        '''Query columns repeated in the output ahead of the computed ones: groupby, then x.'''
-        return [*self.groupby, *([self.x] if self.x is not None else [])]
+        '''
+        Query columns repeated in the output ahead of the computed ones: groupby, then x, then the detail columns that
+        are not already among them.
+        '''
+        keys = [*self.groupby, *([self.x] if self.x is not None else [])]
+        return [*keys, *(column for column in self.details if column not in keys)]
 
 
 def _validate_baseline(operation: str, df: pd.DataFrame, baseline: Optional[dict], x: Optional[str]) -> dict:
@@ -87,18 +92,30 @@ def _validate_exclude(operation: str, df: pd.DataFrame, exclude: Optional[dict],
     return exclude
 
 
+def _validate_details(operation: str, df: pd.DataFrame, details: Optional[List[str]]) -> Tuple[str, ...]:
+    if details is None:
+        return ()
+    if not isinstance(details, list) or not all(isinstance(column, str) for column in details):
+        fail(operation, f'`details` must be a list of column names; got {details!r}')
+    require_columns(operation, df, 'details', details)
+    return tuple(dict.fromkeys(details))
+
+
 def validate_shared(operation: str, df: pd.DataFrame, *, x: Optional[str], groupby: Optional[List[str]],
-                    baseline: Optional[dict], exclude: Optional[dict]) -> Shared:
+                    baseline: Optional[dict], exclude: Optional[dict], details: Optional[List[str]] = None) -> Shared:
     '''Validated shared options; fails with a clear message on anything the chart cannot use.'''
     groupby = list(groupby or [])
     require_columns(operation, df, 'x', [x] if x is not None else [])
     require_columns(operation, df, 'groupby', groupby)
     shared = Shared(operation=operation, x=x, groupby=groupby, baseline=_validate_baseline(operation, df, baseline, x),
-                    exclude=_validate_exclude(operation, df, exclude, x))
-    passed = shared.passed_through
-    if len(set(passed)) < len(passed) or any(column.startswith(PREFIX) for column in passed):
-        fail(operation, f'`x` and `groupby` columns must be distinct and must not start with {PREFIX!r}; got '
-                        f'x={x!r}, groupby={groupby!r}')
+                    exclude=_validate_exclude(operation, df, exclude, x),
+                    details=_validate_details(operation, df, details))
+    keys = [*groupby, *([x] if x is not None else [])]
+    if len(set(keys)) < len(keys):
+        fail(operation, f'`x` and `groupby` columns must be distinct; got x={x!r}, groupby={groupby!r}')
+    clashing = [column for column in shared.passed_through if column.startswith(PREFIX)]
+    if clashing:
+        fail(operation, f'`x`, `groupby` and `details` columns must not start with {PREFIX!r}; got {clashing!r}')
     return shared
 
 

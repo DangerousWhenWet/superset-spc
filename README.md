@@ -24,6 +24,9 @@ All charts can do these tasks:
 - Use known values instead of calculated values: the center line and sigma, or the proportion p on the p chart.
 - Exclude points that have a known special cause from the limit calculation.
 - Find signals with Western Electric rules 1 to 4.
+- Show more columns in the tooltip of each point, for example serial numbers or an operator, to identify the parts
+  behind a signal. On the subgroup charts, the tooltip lists the different values in the subgroup (the first 10), and
+  you can also add metrics, for example the first time of the subgroup.
 
 ## Components
 
@@ -103,6 +106,10 @@ without changes.
 
 The X̄-R chart uses only `COUNT`, `AVG`, `MIN` and `MAX`, which all databases support. The p chart uses the two
 metrics that you select.
+
+On the subgroup charts, the tooltip columns use `STRING_AGG`, in the PostgreSQL form. Thus they work only on PostgreSQL
+and databases that accept the same SQL. A calculated column of the dataset cannot be a tooltip column on these charts;
+use a custom SQL column with the same expression.
 
 ## Releases
 

@@ -2,6 +2,7 @@ import { t } from '@apache-superset/core/translation';
 import { ControlPanelConfig, sharedControls } from '@superset-ui/chart-controls';
 import { displaySection, limitsSection, signalsSection } from '../shared/controls';
 import { SUBGROUP_CONTROL_OVERRIDES, SUBGROUP_WORDS, subgroupQuerySection } from '../shared/subgroup';
+import { tooltipSection } from '../shared/tooltip';
 
 const config: ControlPanelConfig = {
   controlPanelSections: [
@@ -33,6 +34,7 @@ const config: ControlPanelConfig = {
         },
       ],
     ]),
+    tooltipSection(true),
     limitsSection(SUBGROUP_WORDS, 'p'),
     signalsSection({ prefix: 'p', name: 'p' }),
     displaySection(),
