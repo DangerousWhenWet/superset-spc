@@ -152,6 +152,24 @@ To make a virtual dataset, run the query in SQL Lab, then save it as a dataset. 
 
 On the subgroup charts, the tooltip column shows all the different values in the subgroup.
 
+## Mark process changes
+
+A process change, for example a new product revision, a new tool or a new supplier, can move the process. To show the
+changes on the chart, set "Phase column" in the Limits section. The chart draws a line where the value of the column
+changes, with the new value above the plot. The tooltip shows the phase of each point.
+
+The phase column can come from a rule in SQL. In the column picker, select "Custom SQL", for example:
+
+```sql
+CASE WHEN serial < 'SN00050' THEN 'Rev A' ELSE 'Rev B' END
+CASE WHEN measured_at >= '2026-10-31' THEN 'Rev B' ELSE 'Rev A' END
+```
+
+Or join a table of changes in a virtual dataset, as for special causes. The phase works with all types of x-axis: a
+time, a serial number or a batch. On the subgroup charts, a subgroup gets the largest value of its rows.
+
+The phase only marks the changes. The limits still come from the points that the Limits section selects.
+
 ## A table with one row for each measured value
 
 A test stand often writes one row for each measured value, for example:

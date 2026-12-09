@@ -2,7 +2,7 @@ import { t } from '@apache-superset/core/translation';
 import { ControlPanelSectionConfig, ControlSetItem, sharedControls } from '@superset-ui/chart-controls';
 import { AdhocColumn, AdhocMetric, getColumnLabel, isPhysicalColumn, QueryFormColumn } from '@superset-ui/core';
 import { SharedFormData } from '../types';
-import { flagColumns, SPEC_METRIC_LABELS, SpecName, specColumns } from './options';
+import { flagColumns, PHASE_METRIC_LABEL, SPEC_METRIC_LABELS, SpecName, specColumns } from './options';
 import { TooltipField, tooltipFields } from './tooltip';
 
 /**
@@ -121,4 +121,11 @@ export function specMetrics(formData: SharedFormData): AdhocMetric[] {
       { [name]: SPEC_AGGREGATES[name as SpecName] },
     ),
   );
+}
+
+/** The phase of each subgroup: the largest value of its rows (MAX also works on text). */
+export function phaseMetrics(formData: SharedFormData): AdhocMetric[] {
+  return formData.phase_column
+    ? aggregateMetrics(formData.phase_column, { phase: PHASE_METRIC_LABEL }, { phase: 'MAX' })
+    : [];
 }

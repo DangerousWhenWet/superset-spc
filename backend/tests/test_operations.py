@@ -245,3 +245,17 @@ def test_details_with_groupby_stay_with_their_rows():
 def test_details_must_not_use_the_result_prefix():
     with pytest.raises(ValueError, match='must not start with'):
         spc_xmr(_query_result().assign(spc_note='x'), value='viscosity', details=['spc_note'])
+
+
+def test_phase_column_is_copied_after_x():
+    df = _query_result().assign(revision=['A'] * 6 + ['B'] * 4, operator='Jo')
+    out = spc_xmr(df, value='viscosity', x='batch', phase='revision', details=['operator', 'revision'])
+    assert list(out.columns[:4]) == ['batch', 'revision', 'operator', 'spc_x']
+    assert list(out['revision']) == ['A'] * 6 + ['B'] * 4
+
+
+def test_phase_column_must_exist_and_be_a_name():
+    with pytest.raises(ValueError, match='phase'):
+        spc_xmr(_query_result(), value='viscosity', x='batch', phase='revision')
+    with pytest.raises(ValueError, match='column name'):
+        spc_xmr(_query_result(), value='viscosity', x='batch', phase=['revision'])

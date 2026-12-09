@@ -51,15 +51,17 @@ class Shared:
     baseline: dict
     exclude: Optional[dict]
     details: Tuple[str, ...] = ()
+    phase: Optional[str] = None
 
     @property
     def passed_through(self) -> List[str]:
         '''
-        Query columns repeated in the output ahead of the computed ones: groupby, then x, then the detail columns that
-        are not already among them.
+        Query columns repeated in the output ahead of the computed ones: groupby, then x, then the phase column and the
+        detail columns that are not already among them.
         '''
         keys = [*self.groupby, *([self.x] if self.x is not None else [])]
-        return [*keys, *(column for column in self.details if column not in keys)]
+        extra = [*([self.phase] if self.phase is not None else []), *self.details]
+        return [*keys, *dict.fromkeys(column for column in extra if column not in keys)]
 
 
 def _validate_baseline(operation: str, df: pd.DataFrame, baseline: Optional[dict], x: Optional[str]) -> dict:
@@ -102,20 +104,24 @@ def _validate_details(operation: str, df: pd.DataFrame, details: Optional[List[s
 
 
 def validate_shared(operation: str, df: pd.DataFrame, *, x: Optional[str], groupby: Optional[List[str]],
-                    baseline: Optional[dict], exclude: Optional[dict], details: Optional[List[str]] = None) -> Shared:
+                    baseline: Optional[dict], exclude: Optional[dict], details: Optional[List[str]] = None,
+                    phase: Optional[str] = None) -> Shared:
     '''Validated shared options; fails with a clear message on anything the chart cannot use.'''
     groupby = list(groupby or [])
     require_columns(operation, df, 'x', [x] if x is not None else [])
     require_columns(operation, df, 'groupby', groupby)
+    if phase is not None and not isinstance(phase, str):
+        fail(operation, f'`phase` must be a column name; got {phase!r}')
+    require_columns(operation, df, 'phase', [phase] if phase is not None else [])
     shared = Shared(operation=operation, x=x, groupby=groupby, baseline=_validate_baseline(operation, df, baseline, x),
                     exclude=_validate_exclude(operation, df, exclude, x),
-                    details=_validate_details(operation, df, details))
+                    details=_validate_details(operation, df, details), phase=phase)
     keys = [*groupby, *([x] if x is not None else [])]
     if len(set(keys)) < len(keys):
         fail(operation, f'`x` and `groupby` columns must be distinct; got x={x!r}, groupby={groupby!r}')
     clashing = [column for column in shared.passed_through if column.startswith(PREFIX)]
     if clashing:
-        fail(operation, f'`x`, `groupby` and `details` columns must not start with {PREFIX!r}; got {clashing!r}')
+        fail(operation, f'`x`, `groupby`, `phase` and `details` columns must not start with {PREFIX!r}; got {clashing!r}')
     return shared
 
 

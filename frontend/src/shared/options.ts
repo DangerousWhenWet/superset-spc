@@ -60,6 +60,15 @@ function excludeOption(formData: SharedFormData): SpcExclude | undefined {
   return undefined;
 }
 
+/** The label of the phase of each subgroup in the query result of a subgroup chart. */
+export const PHASE_METRIC_LABEL = '__spc_phase';
+
+/** The result column with the phase of each point, or undefined without a phase column. */
+export function phaseKey(formData: SharedFormData, subgroups: boolean): string | undefined {
+  if (!formData.phase_column) return undefined;
+  return subgroups ? PHASE_METRIC_LABEL : getColumnLabel(formData.phase_column);
+}
+
 /** The spec controls, and the names of the spec values in the query result of a subgroup chart. */
 const SPEC_NAMES = ['lsl', 'usl', 'target'] as const;
 export type SpecName = (typeof SPEC_NAMES)[number];
@@ -116,6 +125,7 @@ export function sharedOperationOptions(
   const baseline = baselineOption(formData);
   const exclude = excludeOption(formData);
   const spec = specOption(formData, subgroups);
+  const phase = phaseKey(formData, subgroups);
   const details = [
     ...new Set([...tooltipFields(formData, subgroups, x).map(field => field.key), ...titleDetails(formData, subgroups)]),
   ].filter(key => key !== x);
@@ -124,6 +134,7 @@ export function sharedOperationOptions(
     ...(baseline && { baseline }),
     ...(exclude && { exclude }),
     ...(details.length > 0 && { details }),
+    ...(phase && { phase }),
     ...(spec && { spec }),
   };
 }

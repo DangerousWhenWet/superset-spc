@@ -11,7 +11,7 @@ import { SharedFormData, SpcChartProps, SpcRow } from '../types';
 import buildControlChartOption, { ChartPalette, ChartSpec, format, TooltipDetail } from './controlChartOption';
 import { titleFromRows } from './axisTitle';
 import { drillFilters } from './drill';
-import { flagColumns, parseNumber } from './options';
+import { flagColumns, parseNumber, phaseKey } from './options';
 import { LIST_SEPARATOR, MAX_LISTED, TooltipField, tooltipFields } from './tooltip';
 
 /** Display controls as transformProps receives them (camelCased; absent on charts saved before a control existed). */
@@ -163,6 +163,7 @@ export function controlChartProps(
       unit: text(display.unit),
       warning: warnings(titleFromRows(rawFormData, rows, Boolean(spec.subgroups)).warning, rows),
       known: knownValues(rawFormData),
+      phaseKey: phaseKey(rawFormData, Boolean(spec.subgroups)),
       width,
       height,
       display: {

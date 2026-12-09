@@ -142,3 +142,11 @@ test('spec: typed values and the spec columns, which the query selects for each 
   const [plainRule] = buildQuery(formData).queries[0].post_processing ?? [];
   expect((plainRule as unknown as { options: Record<string, unknown> }).options).not.toHaveProperty('spec');
 });
+
+test('phase: the query selects the phase column, and the operation copies it', () => {
+  const revision = { sqlExpression: "CASE WHEN batch < 20 THEN 'A' ELSE 'B' END", label: 'revision', expressionType: 'SQL' };
+  const [query] = buildQuery({ ...formData, phase_column: revision as AdhocColumn }).queries;
+  expect(query.columns).toEqual(['batch', 'viscosity', revision]);
+  const [rule] = query.post_processing ?? [];
+  expect((rule as unknown as { options: Record<string, unknown> }).options.phase).toBe('revision');
+});
