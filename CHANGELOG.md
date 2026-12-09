@@ -4,6 +4,8 @@ All notable changes to superset-spc: the `superset-spc` Python package on PyPI (
 (frontend/), which are versioned together. While the version is 0.x, a minor release (0.2, 0.3, ...) may change
 options or chart settings.
 
+## Unreleased
+
 ## 0.4.0 (2026-12-09)
 
 This release also contains the work of the 0.2.0 and 0.3.0 milestones; they were not released separately.
