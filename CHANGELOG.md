@@ -6,6 +6,12 @@ options or chart settings.
 
 ## Unreleased
 
+- Query context from form data in Python (#49): `superset_spc.query_context.build(form_data, dataset_id)` gives the
+  query context that Explore saves with an SPC chart, so that a chart made by a script or a tool can run without a
+  browser (MCP `get_chart_data` fails with MissingQueryContext without one). Shared fixtures keep the port and the
+  plugin's buildQuery the same: jest and pytest check both against them.
+- dev/check_frontend.sh runs the checks in a one-off container when the frontend container is stopped, without the
+  memory of webpack's dev server.
 - Known values from columns (#47): on the XmR, X̄-R and X̄-S charts, "Known values" chooses "Typed" (as before) or
   "From columns": "Known center column" and "Known sigma column", for example from a table of locked limits. The
   chart uses the latest value of each column (with limits for each phase, of each phase); where a column is empty,

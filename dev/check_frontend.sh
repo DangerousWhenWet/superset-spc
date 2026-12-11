@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Lint, type-check and test the chart plugin inside the running frontend container, with Superset's own toolchain.
-# Usage: dev/check_frontend.sh   (needs `dev/compose.sh up -d superset-node-light` and dev/patch_superset.py applied)
+# Usage: dev/check_frontend.sh   (needs dev/patch_superset.py applied)
+#
+# With the frontend container running, the checks run in it, next to webpack's dev server. With it stopped
+# (`dev/compose.sh stop superset-node-light`), they run in a one-off container of the same image without webpack,
+# which needs less memory.
 #
 # The type check uses a throwaway tsconfig without project references, so TypeScript reads Superset's packages from
 # source (as webpack does) instead of their never-built lib/*.d.ts, and writes nothing into the read-only plugin mount.
@@ -20,7 +24,15 @@ if [ "${SPC_SKIP_MEMORY_CHECK:-}" != 1 ] && [ "$available_gib" -lt "$min_gib" ];
     exit 1
 fi
 
-"$(dirname "${BASH_SOURCE[0]}")/compose.sh" exec -T superset-node-light bash -s <<'SCRIPT'
+compose="$(dirname "${BASH_SOURCE[0]}")/compose.sh"
+if "$compose" ps --services --status running | grep -qx superset-node-light; then
+    target=(exec -T superset-node-light)
+else
+    echo "superset-node-light is not running: checking in a one-off container"
+    target=(run --rm --no-deps -T superset-node-light)
+fi
+
+"$compose" "${target[@]}" bash -s <<'SCRIPT'
 set -uo pipefail
 cd /app/superset-frontend
 plugin=plugins/plugin-chart-spc
