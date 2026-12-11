@@ -154,6 +154,45 @@ docker compose -f deploy/compose.yml up -d                                 # Ope
 
 [deploy/Dockerfile](deploy/Dockerfile) does the same steps.
 
+## MCP tools
+
+Superset's MCP service lets an AI assistant work with Superset. Its tool `generate_chart` cannot make SPC charts: a
+chart that it saves has no query context, so the SPC operations do not run. superset-spc adds three tools to the MCP
+service:
+
+| Tool                   | Action |
+|------------------------|--------|
+| `create_spc_chart`     | Makes an XmR, X̄-R, X̄-S, p or SPC Overview chart on a dataset. |
+| `update_spc_chart`     | Changes the controls or the title of an SPC chart, for example the baseline, the known values or the filters. Only the controls in the request change. |
+| `get_spc_chart_schema` | Returns the controls of one chart type: names, types, defaults and descriptions. |
+
+The tools save a chart in the same way as Explore: the form data, and the query context made from it. Before they
+save, they check the controls and the dataset columns, and they run the query. They do not save a chart whose query
+fails. The response contains the chart ID, the Explore URL and a summary of the chart: the number of points, the
+latest control limits and the points with signals. The user needs the same permissions as for the tools
+`generate_chart` and `update_chart`: write access to charts, access to the dataset, and, for a change, editor access
+to the chart.
+
+The tools are a Superset extension. To load it, add this to `superset_config.py`:
+
+```python
+from superset_spc.mcp import EXTENSION_DIR as SPC_EXTENSION
+
+FEATURE_FLAGS = {'ENABLE_EXTENSIONS': True}  # if you set FEATURE_FLAGS already, add the flag there
+LOCAL_EXTENSIONS = [SPC_EXTENSION]
+```
+
+The extension is in the `superset-spc` package, so it has the same version as the operations. The MCP service
+(`superset mcp run`) must have this configuration too. The service needs `fastmcp`: the `apache/superset` image
+contains it, and for a pip installation use `pip install "apache-superset[fastmcp]"`. Without `fastmcp`, the
+extension loads but adds no tools.
+
+The tool names start with `extensions.superset-spc.charts.`. By default, the MCP service shows an assistant only the
+tools `search_tools` and `call_tool`. A search for "SPC chart" or "control chart" finds the SPC tools.
+
+To get the data of an SPC chart with the tool `get_chart_data`, do not set `limit`. The limit replaces the row limit of
+the chart, so the operations then calculate the control limits from fewer points.
+
 ## Databases
 
 The X̄-S chart needs the standard deviation of each subgroup. The database calculates it with `STDDEV_SAMP`. For a

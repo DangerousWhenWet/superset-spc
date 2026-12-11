@@ -75,6 +75,20 @@ query_context = build(form_data, dataset_id=12)
 
 `build` gives the same query context as the chart plugin in Explore, for all five charts.
 
+## MCP tools
+
+`superset_spc.mcp` contains MCP tools that create and change SPC charts: `create_spc_chart`, `update_spc_chart` and
+`get_spc_chart_schema`. Superset loads them as an extension. Add this to `superset_config.py`:
+
+```python
+from superset_spc.mcp import EXTENSION_DIR as SPC_EXTENSION
+
+FEATURE_FLAGS = {'ENABLE_EXTENSIONS': True}
+LOCAL_EXTENSIONS = [SPC_EXTENSION]
+```
+
+Refer to [MCP tools](https://github.com/DangerousWhenWet/superset-spc#mcp-tools) in the repository.
+
 ## License
 
 Apache-2.0. Refer to [LICENSE](https://github.com/DangerousWhenWet/superset-spc/blob/main/LICENSE).

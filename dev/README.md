@@ -46,6 +46,19 @@ of memory, Linux can thrash: the desktop freezes, and only a hard reset helps. T
 - On a computer with 16 GB of memory or less, a user-space OOM killer such as `earlyoom` is a good protection for the
   whole system.
 
+## MCP server
+
+The `mcp` profile runs Superset's MCP server with the superset-spc extension (`dev/superset_config_docker.py` adds
+it to `LOCAL_EXTENSIONS`). The server runs the tools as the user `admin` (`MCP_DEV_USERNAME`), without a token:
+
+```bash
+dev/compose.sh --profile mcp up -d superset-mcp-light   # http://localhost:5008/mcp (streamable HTTP)
+dev/compose.sh restart superset-mcp-light               # Load changes to backend/ (the tools are in superset_spc.mcp).
+```
+
+`dev/test_mcp_tools.py` calls the tools through this server; it is skipped when the server is not running. An MCP
+client such as Claude Code can use it too: `claude mcp add --transport http superset-dev http://localhost:5008/mcp`.
+
 ## Scheduled reports
 
 The `reports` profile adds what Superset needs to send scheduled reports (Alerts & Reports):

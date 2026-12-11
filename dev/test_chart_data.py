@@ -13,11 +13,11 @@ import time
 import numpy as np
 import pandas as pd
 import pytest
+from superset_spc import spc_overview, spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
+from superset_spc.query_context import build
 
 from load_datasets import measurements_csv
 from superset_api import SupersetClient, SupersetError, is_reachable
-from superset_spc import spc_overview, spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
-from superset_spc.query_context import build
 
 pytestmark = pytest.mark.skipif(not is_reachable(), reason='no dev Superset reachable at SUPERSET_URL')
 VISCOSITY_CSV = pl.Path(__file__).parent / 'datasets' / 'viscosity.csv'

@@ -8,6 +8,8 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+# the Superset extension bundle of the MCP tools: Superset requires the name dist/
+!/backend/src/superset_spc/extension/dist/
 .pytest_cache/
 
 # Node

@@ -35,7 +35,11 @@ Issues = "https://github.com/DangerousWhenWet/superset-spc/issues"
 Changelog = "https://github.com/DangerousWhenWet/superset-spc/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "pylint>=3.3", "spc-core[matplotlib]"]  # matplotlib: dev/make_thumbnails.py
+dev = ["pytest>=8", "pylint>=3.3", "pydantic>=2", "spc-core[matplotlib]"]  # pydantic: superset_spc.mcp.forms; matplotlib: dev/make_thumbnails.py
+
+[tool.setuptools.package-data]
+# the Superset extension bundle of the MCP tools (superset_spc.mcp.EXTENSION_DIR)
+superset_spc = ["extension/dist/manifest.json", "extension/dist/backend/src/*.py"]
 
 [tool.setuptools.dynamic]
 version = { attr = "superset_spc.__version__" }

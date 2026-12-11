@@ -1,0 +1,11 @@
+{
+  "publisher": "superset-spc",
+  "name": "charts",
+  "displayName": "SPC charts",
+  "version": "0.5.0",
+  "license": "Apache-2.0",
+  "description": "MCP tools that create and edit the SPC charts of superset-spc (the installed Python package).",
+  "backend": {
+    "entrypoint": "superset_spc_mcp"
+  }
+}
