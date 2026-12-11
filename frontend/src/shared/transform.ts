@@ -39,11 +39,16 @@ function text(value: string | null | undefined): string | undefined {
   return trimmed === '' ? undefined : trimmed;
 }
 
-/** Which known values the limits use (the Known center, Known sigma and Known proportion controls). */
+/**
+ * Which typed known values the limits use (the Known center, Known sigma and Known proportion controls). Known values
+ * from columns are marked in the result rows (spc_known_center, spc_known_sigma), as only the data says whether a
+ * series has one.
+ */
 function knownValues(formData: SharedFormData & Record<string, unknown>) {
+  const typed = formData.known_mode !== 'columns';
   return {
-    center: parseNumber(formData.known_center) !== undefined,
-    sigma: parseNumber(formData.known_sigma) !== undefined,
+    center: typed && parseNumber(formData.known_center) !== undefined,
+    sigma: typed && parseNumber(formData.known_sigma) !== undefined,
     p: parseNumber(formData.known_p) !== undefined,
   };
 }

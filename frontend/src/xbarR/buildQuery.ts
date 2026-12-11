@@ -3,12 +3,19 @@ import {
   checkedRules,
   flagColumns,
   hasSpecLimit,
-  parseNumber,
+  knownOptions,
   sharedOperationOptions,
   uniqueColumns,
   uniqueMetrics,
 } from '../shared/options';
-import { aggregateMetrics, phaseMetrics, specMetrics, subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
+import {
+  aggregateMetrics,
+  knownMetrics,
+  phaseMetrics,
+  specMetrics,
+  subgroupColumn,
+  subgroupTooltipFields,
+} from '../shared/subgroup';
 import { tooltipMetrics } from '../shared/tooltip';
 import { titleMetrics } from '../shared/axisTitle';
 import {
@@ -37,8 +44,6 @@ export function statsMetrics(valueColumn: QueryFormColumn, withStd = false): Adh
 }
 
 export function operationOptions(formData: SpcXbarRFormData, subgroup: QueryFormColumn): SpcXbarROperationOptions {
-  const center = parseNumber(formData.known_center);
-  const sigma = parseNumber(formData.known_sigma);
   const sigmaMethod: SigmaMethod = formData.sigma_method === 'uwave' ? 'uwave' : 'mvlue';
   return {
     stats: hasSpecLimit(formData) ? STATS_WITH_STD : STATS,
@@ -46,8 +51,7 @@ export function operationOptions(formData: SpcXbarRFormData, subgroup: QueryForm
     sigma_method: sigmaMethod,
     xbar_rules: checkedRules(formData, 'xbar'),
     r_rules: checkedRules(formData, 'r', [1]),
-    ...(center !== undefined && { center }),
-    ...(sigma !== undefined && { sigma }),
+    ...knownOptions(formData, true),
   };
 }
 
@@ -68,6 +72,7 @@ export default function buildQuery(formData: SpcXbarRFormData) {
             ...statsMetrics(valueColumn, hasSpecLimit(formData)),
             ...specMetrics(formData),
             ...phaseMetrics(formData),
+            ...knownMetrics(formData),
             ...(subgroup ? [...tooltipMetrics(subgroupTooltipFields(formData, subgroup)), ...titleMetrics(formData)] : []),
           ])
         : [],

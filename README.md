@@ -27,6 +27,8 @@ All charts can do these tasks:
 
 - Calculate the control limits from all points, the first N points, an x-axis range, or a flag column.
 - Use known values instead of calculated values: the center line and sigma, or the proportion p on the p chart.
+  On the XmR, X̄-R and X̄-S charts, the center line and sigma can also come from columns, for example from a table
+  of locked limits for each measurement.
 - Exclude points that have a known special cause from the limit calculation.
 - Find signals with Western Electric rules 1 to 4.
 - Show more columns in the tooltip of each point, for example serial numbers or an operator, to identify the parts

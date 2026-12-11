@@ -43,7 +43,72 @@ export interface PointWords {
  */
 export type KnownValues = 'center_sigma' | 'p' | 'columns';
 
-function knownValueRows(known: KnownValues): ControlSetItem[][] {
+/** Visibility of the typed known values: also on older charts, which have no Known values control. */
+const knownTyped = ({ controls }: ControlPanelsContainerProps) => controls?.known_mode?.value !== 'columns';
+
+/**
+ * Known center and sigma: typed, or from columns (for example a join with a table of locked limits, so that a chart
+ * whose measurement a dashboard filter picks gets the limits of that measurement).
+ */
+function knownCenterSigmaRows(words: PointWords): ControlSetItem[][] {
+  const subgroupNote = words.flagNote ? t(' A subgroup gets the largest value of its rows.') : '';
+  return [
+    [
+      {
+        name: 'known_mode',
+        config: {
+          type: 'SelectControl',
+          label: t('Known values'),
+          default: 'typed',
+          clearable: false,
+          choices: [
+            ['typed', t('Typed')],
+            ['columns', t('From columns')],
+          ],
+          description: t(
+            'Typed: one center line and sigma for the chart. From columns: columns with the values, for example ' +
+              'from a table of locked limits joined to the data. Then a chart whose measurement a dashboard filter ' +
+              'picks gets the limits of that measurement, also when the filter removes the points of its baseline.',
+          ),
+        },
+      },
+    ],
+    [
+      numberControl('known_center', t('Known center'), t(
+        'Use this center line instead of the average (a standard or target). Leave empty to compute it.',
+      ), { visibility: knownTyped }),
+      numberControl('known_sigma', t('Known sigma'), t(
+        'Use this process standard deviation instead of estimating it from the ranges. Leave empty to compute it.',
+      ), { visibility: knownTyped }),
+    ],
+    [
+      {
+        name: 'known_center_column',
+        config: optionalColumn(
+          t('Known center column'),
+          t(
+            'Optional. A column with the center line. The chart uses its latest value; with limits for each phase, ' +
+              'the latest value of each phase. Where it is empty, the center line is the average.',
+          ) + subgroupNote,
+          when('known_mode', 'columns'),
+        ),
+      },
+      {
+        name: 'known_sigma_column',
+        config: optionalColumn(
+          t('Known sigma column'),
+          t(
+            'Optional. A column with the process standard deviation, used like the center column. Where it is ' +
+              'empty, sigma is estimated from the ranges.',
+          ) + subgroupNote,
+          when('known_mode', 'columns'),
+        ),
+      },
+    ],
+  ];
+}
+
+function knownValueRows(known: KnownValues, words: PointWords): ControlSetItem[][] {
   if (known === 'columns') {
     return [[
       {
@@ -78,14 +143,7 @@ function knownValueRows(known: KnownValues): ControlSetItem[][] {
       )),
     ]];
   }
-  return [[
-    numberControl('known_center', t('Known center'), t(
-      'Use this center line instead of the average (a standard or target). Leave empty to compute it.',
-    )),
-    numberControl('known_sigma', t('Known sigma'), t(
-      'Use this process standard deviation instead of estimating it from the ranges. Leave empty to compute it.',
-    )),
-  ]];
+  return knownCenterSigmaRows(words);
 }
 
 /** The phase column: the state of the process for each row; the chart marks where it changes. */
@@ -240,7 +298,7 @@ export function limitsSection(words: PointWords, known: KnownValues, extraRows: 
           ),
         },
       ],
-      ...knownValueRows(known),
+      ...knownValueRows(known, words),
       ...extraRows,
       ...(known === 'columns' ? [] : phaseRows(words)),
     ],

@@ -1,5 +1,14 @@
 import { getColumnLabel, getMetricLabel, QueryFormColumn, QueryFormMetric } from '@superset-ui/core';
-import { SharedFormData, SharedOperationOptions, SpcBaseline, SpcExclude, SpcSpec, WecoRule } from '../types';
+import {
+  KnownFormData,
+  KnownOptions,
+  SharedFormData,
+  SharedOperationOptions,
+  SpcBaseline,
+  SpcExclude,
+  SpcSpec,
+  WecoRule,
+} from '../types';
 import { titleDetails } from './axisTitle';
 import { tooltipFields } from './tooltip';
 
@@ -110,6 +119,41 @@ export function specOption(formData: SharedFormData, subgroups: boolean): SpcSpe
     if (column) spec[`${name}_column`] = subgroups ? SPEC_METRIC_LABELS[name] : getColumnLabel(column);
   });
   return Object.keys(spec).length > 0 ? spec : undefined;
+}
+
+/** The known values, and the names of their columns in the query result of a subgroup chart. */
+const KNOWN_NAMES = ['center', 'sigma'] as const;
+export type KnownName = (typeof KNOWN_NAMES)[number];
+export const KNOWN_METRIC_LABELS: Record<KnownName, string> = {
+  center: '__spc_known_center',
+  sigma: '__spc_known_sigma',
+};
+
+/** The known-value columns the chart reads, by name: only with "From columns", and only those that are set. */
+export function knownColumns(formData: KnownFormData): Partial<Record<KnownName, QueryFormColumn>> {
+  if (formData.known_mode !== 'columns') return {};
+  return Object.fromEntries(
+    KNOWN_NAMES.map(name => [name, formData[`known_${name}_column`]]).filter(([, column]) => column),
+  ) as Partial<Record<KnownName, QueryFormColumn>>;
+}
+
+/**
+ * The known values ("standards given"): the typed numbers, or with "From columns" the columns that hold them (the
+ * other mode's controls are ignored, so the two never conflict). On a subgroup chart, the query aggregates each
+ * column per subgroup (labelled by KNOWN_METRIC_LABELS).
+ */
+export function knownOptions(formData: KnownFormData, subgroups: boolean): KnownOptions {
+  if (formData.known_mode === 'columns') {
+    return Object.fromEntries(
+      Object.entries(knownColumns(formData)).map(([name, column]) => [
+        `${name}_column`,
+        subgroups ? KNOWN_METRIC_LABELS[name as KnownName] : getColumnLabel(column as QueryFormColumn),
+      ]),
+    );
+  }
+  const center = parseNumber(formData.known_center);
+  const sigma = parseNumber(formData.known_sigma);
+  return { ...(center !== undefined && { center }), ...(sigma !== undefined && { sigma }) };
 }
 
 /**

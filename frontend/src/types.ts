@@ -28,6 +28,8 @@ export type SigmaMethod = 'mvlue' | 'uwave';
 /** X-bar/S also offers the pooled standard deviation. */
 export type SSigmaMethod = SigmaMethod | 'rmsdf';
 export type WecoRule = 1 | 2 | 3 | 4;
+/** Where the known values of the XmR, X-bar/R and X-bar/S charts come from: typed numbers, or columns. */
+export type KnownMode = 'typed' | 'columns';
 
 /** Text controls may hold a number or the text typed so far. */
 export type NumberText = number | string | null;
@@ -73,11 +75,19 @@ export type SharedFormData = QueryFormData & {
   target_column?: QueryFormColumn | null;
 };
 
-export type SpcXmrFormData = SharedFormData & {
-  x_column?: QueryFormColumn;
-  value_column?: QueryFormColumn;
+/** The known values ("standards given") of the XmR, X-bar/R and X-bar/S charts. */
+export type KnownFormData = {
+  /** Absent on older charts: typed. */
+  known_mode?: KnownMode;
   known_center?: NumberText;
   known_sigma?: NumberText;
+  known_center_column?: QueryFormColumn | null;
+  known_sigma_column?: QueryFormColumn | null;
+};
+
+export type SpcXmrFormData = SharedFormData & KnownFormData & {
+  x_column?: QueryFormColumn;
+  value_column?: QueryFormColumn;
   x_rule_1?: boolean;
   x_rule_2?: boolean;
   x_rule_3?: boolean;
@@ -86,12 +96,10 @@ export type SpcXmrFormData = SharedFormData & {
   show_mr?: boolean;
 };
 
-export type SpcXbarRFormData = SharedFormData & {
+export type SpcXbarRFormData = SharedFormData & KnownFormData & {
   x_axis?: QueryFormColumn;
   time_grain_sqla?: string;
   value_column?: QueryFormColumn;
-  known_center?: NumberText;
-  known_sigma?: NumberText;
   sigma_method?: SigmaMethod;
   xbar_rule_1?: boolean;
   xbar_rule_2?: boolean;
@@ -101,12 +109,10 @@ export type SpcXbarRFormData = SharedFormData & {
   show_r?: boolean;
 };
 
-export type SpcXbarSFormData = SharedFormData & {
+export type SpcXbarSFormData = SharedFormData & KnownFormData & {
   x_axis?: QueryFormColumn;
   time_grain_sqla?: string;
   value_column?: QueryFormColumn;
-  known_center?: NumberText;
-  known_sigma?: NumberText;
   sigma_method?: SSigmaMethod;
   xbar_rule_1?: boolean;
   xbar_rule_2?: boolean;
@@ -178,30 +184,32 @@ export interface SharedOperationOptions {
   spec?: SpcSpec;
 }
 
-/** Options of the backend `spc_xmr` operation (see superset_spc.operations.spc_xmr). */
-export interface SpcXmrOperationOptions extends SharedOperationOptions {
-  value: string;
+/** Known values: typed numbers, or result columns with the values (the backend rejects both for one value). */
+export interface KnownOptions {
   center?: number;
   sigma?: number;
+  center_column?: string;
+  sigma_column?: string;
+}
+
+/** Options of the backend `spc_xmr` operation (see superset_spc.operations.spc_xmr). */
+export interface SpcXmrOperationOptions extends SharedOperationOptions, KnownOptions {
+  value: string;
   x_rules?: WecoRule[];
   mr_rules?: WecoRule[];
 }
 
 /** Options of the backend `spc_xbar_r` operation (see superset_spc.operations.spc_xbar_r). */
-export interface SpcXbarROperationOptions extends SharedOperationOptions {
+export interface SpcXbarROperationOptions extends SharedOperationOptions, KnownOptions {
   /** `std` is optional: with it, the backend also gives Pp and Ppk. */
   stats: { n: string; mean: string; min: string; max: string; std?: string };
-  center?: number;
-  sigma?: number;
   sigma_method?: SigmaMethod;
   xbar_rules?: WecoRule[];
   r_rules?: WecoRule[];
 }
 
-export interface SpcXbarSOperationOptions extends SharedOperationOptions {
+export interface SpcXbarSOperationOptions extends SharedOperationOptions, KnownOptions {
   stats: { n: string; mean: string; std: string };
-  center?: number;
-  sigma?: number;
   sigma_method?: SSigmaMethod;
   xbar_rules?: WecoRule[];
   s_rules?: WecoRule[];

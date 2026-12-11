@@ -10,7 +10,7 @@ import pandas as pd
 
 from spc_core.capability import capability_indices
 from spc_core.charts import xmr
-from superset_spc.common import PREFIX, apply_chart, fail, numeric, require_columns, validate_shared
+from superset_spc.common import PREFIX, apply_chart, fail, last_number, numeric, require_columns, validate_shared
 from superset_spc.common import rules as validate_rules
 
 OPERATION = 'spc_overview'
@@ -39,12 +39,6 @@ def xmr_without_limits(values: pd.Series, x_rules: Iterable[int], mr_rules: Iter
     for rule in mr_rules:
         frame[f'mr_rule_{rule}'] = False
     return frame.assign(baseline=False, any_signal=False)
-
-
-def _last_number(column: pd.Series) -> Optional[float]:
-    '''The last value of a column that is a number, or None.'''
-    values = numeric(column).dropna()
-    return float(values.iloc[-1]) if len(values) else None
 
 
 def _positive_int(option: str, value: object, minimum: int) -> int:
@@ -121,8 +115,8 @@ def spc_overview(  # pylint: disable=too-many-arguments,too-many-locals
 
     def compute(part: pd.DataFrame, mask: np.ndarray) -> pd.DataFrame:
         values = numeric(part[value])
-        center = _last_number(part[center_column]) if center_column is not None else None
-        sigma = _last_number(part[sigma_column]) if sigma_column is not None else None
+        center = last_number(part[center_column]) if center_column is not None else None
+        sigma = last_number(part[sigma_column]) if sigma_column is not None else None
         try:
             return xmr(values, baseline=mask, center=center, sigma=sigma, x_rules=x_rules,
                        mr_rules=mr_rules).to_frame()
@@ -149,8 +143,8 @@ _SUMMARY_COLUMNS_WITH_SPEC = [*_SUMMARY_COLUMNS[:11], 'spc_lsl', 'spc_usl', 'spc
 
 def _spec(part: pd.DataFrame, lsl: Optional[str], usl: Optional[str], center: float, sigma: float) -> list:
     '''The series' last spec limits (NaN when it has none) and its Cpk.'''
-    spec_lsl = _last_number(part[lsl]) if lsl is not None else None
-    spec_usl = _last_number(part[usl]) if usl is not None else None
+    spec_lsl = last_number(part[lsl]) if lsl is not None else None
+    spec_usl = last_number(part[usl]) if usl is not None else None
     return [np.nan if spec_lsl is None else spec_lsl, np.nan if spec_usl is None else spec_usl,
             _cpk(center, sigma, spec_lsl, spec_usl)]
 

@@ -32,7 +32,7 @@ import pandas as pd
 
 from spc_core.capability import capability, capability_indices, overall_from_summaries
 from spc_core.charts import p_chart, xbar_r, xbar_s, xmr
-from superset_spc.common import apply_chart, fail, numeric, require_columns, run_chart, validate_shared
+from superset_spc.common import apply_chart, fail, numeric, require_columns, run_chart, validate_known, validate_shared
 from superset_spc.common import rules as validate_rules
 from superset_spc.overview import xmr_without_limits
 from superset_spc.spec import add_spec, capability_values, validate_spec
@@ -46,32 +46,39 @@ XBAR_S_STATS = ('n', 'mean', 'std')
 def spc_xmr(df: pd.DataFrame, *, value: str, x: Optional[str] = None,  # pylint: disable=too-many-arguments,too-many-locals
             groupby: Optional[List[str]] = None, baseline: Optional[dict] = None, exclude: Optional[dict] = None,
             details: Optional[List[str]] = None, phase: Optional[str] = None, stages: bool = False,
-            center: Optional[float] = None, sigma: Optional[float] = None, x_rules: Iterable[int] = (1, 2, 3, 4),
-            mr_rules: Iterable[int] = (1,), spec: Optional[dict] = None) -> pd.DataFrame:
+            center: Optional[float] = None, sigma: Optional[float] = None, center_column: Optional[str] = None,
+            sigma_column: Optional[str] = None, x_rules: Iterable[int] = (1, 2, 3, 4), mr_rules: Iterable[int] = (1,),
+            spec: Optional[dict] = None) -> pd.DataFrame:
     '''
     XmR chart over raw records, one individual value per row.
 
     Options (besides the shared ones):
         value: column holding the individual values.
         center, sigma: known values ("standards given") used instead of estimates, each independently.
+        center_column, sigma_column: instead of `center` and `sigma`, columns with the known values (e.g. from a table
+           of locked limits): the last number of the column in each series (with `stages`, in each stage). A series or
+           stage without one estimates that value. Giving both `center` and `center_column` (or both sigmas) fails.
         x_rules / mr_rules: WECO rules to evaluate on the individuals and moving range panels.
         spec: spec limits and target; Pp and Ppk use the standard deviation of the individual values.
     With `groupby`, a series too short for limits is shown without limits rather than failing the chart. Moving
     ranges touching excluded points are left out of the limits too.
 
     Chart columns: x, x_cl, x_ucl, x_lcl, x_rule_<k>..., mr, mr_cl, mr_ucl, mr_lcl, mr_rule_<k>..., baseline, excluded,
-    any_signal (each prefixed with `spc_`).
+    any_signal, and with center_column / sigma_column, known_center / known_sigma: whether the point's limits use a
+    value from the column (each prefixed with `spc_`).
     '''
     shared = validate_shared('spc_xmr', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude,
                              details=details, phase=phase, stages=stages)
     require_columns('spc_xmr', df, 'value', [value])
     x_rules, mr_rules = validate_rules('spc_xmr', 'x_rules', x_rules), validate_rules('spc_xmr', 'mr_rules', mr_rules)
     spec = validate_spec('spc_xmr', df, spec)
+    known = validate_known('spc_xmr', df, center=center, sigma=sigma, center_column=center_column,
+                           sigma_column=sigma_column)
 
     def compute(part: pd.DataFrame, mask: np.ndarray) -> pd.DataFrame:
-        run = run_chart(shared, part, xmr, numeric(part[value]), baseline=mask, center=center, sigma=sigma,
+        run = run_chart(shared, part, xmr, numeric(part[value]), baseline=mask, known=known,
                         x_rules=x_rules, mr_rules=mr_rules)
-        return add_spec(run.result.to_frame(), part, spec,
+        return add_spec(run.frame(), part, spec,
                         lambda lsl, usl: capability_values(capability(run.current, lsl, usl)))
 
     def no_limits(part: pd.DataFrame) -> pd.DataFrame:
@@ -93,7 +100,8 @@ def _subgroup_rows(operation: str, df: pd.DataFrame, stats: Dict[str, str], name
 def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = None,  # pylint: disable=too-many-arguments,too-many-locals
                groupby: Optional[List[str]] = None, baseline: Optional[dict] = None, exclude: Optional[dict] = None,
                details: Optional[List[str]] = None, phase: Optional[str] = None, stages: bool = False,
-               center: Optional[float] = None, sigma: Optional[float] = None, sigma_method: str = 'mvlue',
+               center: Optional[float] = None, sigma: Optional[float] = None, center_column: Optional[str] = None,
+               sigma_column: Optional[str] = None, sigma_method: str = 'mvlue',
                xbar_rules: Iterable[int] = (1, 2, 3, 4), r_rules: Iterable[int] = (1,),
                spec: Optional[dict] = None) -> pd.DataFrame:
     '''
@@ -104,11 +112,14 @@ def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
            measured value; the range is max - min. Subgroups without observations (n = 0) are left out. An optional
            "std" (STDDEV_SAMP) gives Pp and Ppk; without it they are missing.
         center, sigma: known values ("standards given") used instead of estimates, each independently.
+        center_column, sigma_column: columns with the known values, as for spc_xmr. In the query they are per-subgroup
+           aggregates (e.g. MAX), like the other subgroup columns.
         sigma_method: "mvlue" (default; ranges weighted by their precision) or "uwave" (plain average), as in qcc.
         xbar_rules / r_rules: WECO rules to evaluate on the averages and ranges panels.
 
     Chart columns: xbar, xbar_cl, xbar_ucl, xbar_lcl, xbar_rule_<k>..., r, r_cl, r_ucl, r_lcl, r_rule_<k>..., n,
-    baseline, excluded, any_signal (each prefixed with `spc_`). Limits vary with each subgroup's size.
+    baseline, excluded, any_signal, known_center / known_sigma as for spc_xmr (each prefixed with `spc_`). Limits vary
+    with each subgroup's size.
     '''
     df = _subgroup_rows('spc_xbar_r', df, stats, XBAR_R_STATS, XBAR_R_OPTIONAL_STATS)
     shared = validate_shared('spc_xbar_r', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude,
@@ -116,11 +127,13 @@ def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
     xbar_rules = validate_rules('spc_xbar_r', 'xbar_rules', xbar_rules)
     r_rules = validate_rules('spc_xbar_r', 'r_rules', r_rules)
     spec = validate_spec('spc_xbar_r', df, spec)
+    known = validate_known('spc_xbar_r', df, center=center, sigma=sigma, center_column=center_column,
+                           sigma_column=sigma_column)
 
     def compute(part: pd.DataFrame, mask: np.ndarray) -> pd.DataFrame:
         ranges = numeric(part[stats['max']]) - numeric(part[stats['min']])
         run = run_chart(shared, part, xbar_r, numeric(part[stats['mean']]), ranges, numeric(part[stats['n']]),
-                        baseline=mask, center=center, sigma=sigma, sigma_method=sigma_method, xbar_rules=xbar_rules,
+                        baseline=mask, known=known, sigma_method=sigma_method, xbar_rules=xbar_rules,
                         r_rules=r_rules)
 
         def capability_of(lsl, usl):
@@ -133,7 +146,7 @@ def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
                 values.update(pp=np.nan if overall.potential is None else overall.potential, ppk=overall.k)
             return values
 
-        return add_spec(run.result.to_frame(), part, spec, capability_of)
+        return add_spec(run.frame(), part, spec, capability_of)
 
     return apply_chart(df, shared, compute)
 
@@ -141,7 +154,8 @@ def spc_xbar_r(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
 def spc_xbar_s(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = None,  # pylint: disable=too-many-arguments,too-many-locals
                groupby: Optional[List[str]] = None, baseline: Optional[dict] = None, exclude: Optional[dict] = None,
                details: Optional[List[str]] = None, phase: Optional[str] = None, stages: bool = False,
-               center: Optional[float] = None, sigma: Optional[float] = None, sigma_method: str = 'mvlue',
+               center: Optional[float] = None, sigma: Optional[float] = None, center_column: Optional[str] = None,
+               sigma_column: Optional[str] = None, sigma_method: str = 'mvlue',
                xbar_rules: Iterable[int] = (1, 2, 3, 4), s_rules: Iterable[int] = (1,),
                spec: Optional[dict] = None) -> pd.DataFrame:
     '''
@@ -152,12 +166,15 @@ def spc_xbar_s(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
            measured value. Subgroups without observations (n = 0) are left out; a single observation has no standard
            deviation (SQL gives NULL), so it is plotted on the averages panel only.
         center, sigma: known values ("standards given") used instead of estimates, each independently.
+        center_column, sigma_column: columns with the known values, as for spc_xmr. In the query they are per-subgroup
+           aggregates (e.g. MAX), like the other subgroup columns.
         sigma_method: "mvlue" (default; standard deviations weighted by their precision), "uwave" (plain average) or
            "rmsdf" (pooled), as in qcc.
         xbar_rules / s_rules: WECO rules to evaluate on the averages and standard deviations panels.
 
     Chart columns: xbar, xbar_cl, xbar_ucl, xbar_lcl, xbar_rule_<k>..., s, s_cl, s_ucl, s_lcl, s_rule_<k>..., n,
-    baseline, excluded, any_signal (each prefixed with `spc_`). Limits vary with each subgroup's size.
+    baseline, excluded, any_signal, known_center / known_sigma as for spc_xmr (each prefixed with `spc_`). Limits vary
+    with each subgroup's size.
     '''
     df = _subgroup_rows('spc_xbar_s', df, stats, XBAR_S_STATS)
     shared = validate_shared('spc_xbar_s', df, x=x, groupby=groupby, baseline=baseline, exclude=exclude,
@@ -165,12 +182,14 @@ def spc_xbar_s(df: pd.DataFrame, *, stats: Dict[str, str], x: Optional[str] = No
     xbar_rules = validate_rules('spc_xbar_s', 'xbar_rules', xbar_rules)
     s_rules = validate_rules('spc_xbar_s', 's_rules', s_rules)
     spec = validate_spec('spc_xbar_s', df, spec)
+    known = validate_known('spc_xbar_s', df, center=center, sigma=sigma, center_column=center_column,
+                           sigma_column=sigma_column)
 
     def compute(part: pd.DataFrame, mask: np.ndarray) -> pd.DataFrame:
         run = run_chart(shared, part, xbar_s, numeric(part[stats['mean']]), numeric(part[stats['std']]),
-                        numeric(part[stats['n']]), baseline=mask, center=center, sigma=sigma,
+                        numeric(part[stats['n']]), baseline=mask, known=known,
                         sigma_method=sigma_method, xbar_rules=xbar_rules, s_rules=s_rules)
-        return add_spec(run.result.to_frame(), part, spec,
+        return add_spec(run.frame(), part, spec,
                         lambda lsl, usl: capability_values(capability(run.current, lsl, usl)))
 
     return apply_chart(df, shared, compute)

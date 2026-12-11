@@ -54,6 +54,23 @@ test('sends the spc_xbar_r operation with the stats labels, sigma method and rul
   expect(operation({ baseline_mode: 'first_n', baseline_n: '25' }).options.baseline).toEqual({ mode: 'first_n', n: 25 });
 });
 
+test('known values from columns: the largest value of each subgroup, under labels of their own', () => {
+  const formData: Partial<SpcXbarRFormData> = {
+    known_mode: 'columns',
+    known_center_column: 'locked_center',
+    known_sigma_column: 'locked_sigma',
+    known_center: '74',
+  };
+  expect(query(formData).metrics?.slice(-2)).toEqual([
+    { expressionType: 'SIMPLE', column: { column_name: 'locked_center' }, aggregate: 'MAX', label: '__spc_known_center' },
+    { expressionType: 'SIMPLE', column: { column_name: 'locked_sigma' }, aggregate: 'MAX', label: '__spc_known_sigma' },
+  ]);
+  const { options } = operation(formData);
+  expect(options).toMatchObject({ center_column: '__spc_known_center', sigma_column: '__spc_known_sigma' });
+  expect(options).not.toHaveProperty('center');
+  expect(query({ ...formData, known_mode: 'typed' }).metrics).toHaveLength(4);
+});
+
 test('sends no operation and no metrics until subgroup and value are chosen', () => {
   expect(query({ value_column: undefined })).toMatchObject({ metrics: [], post_processing: [] });
   expect(query({ x_axis: undefined })).toMatchObject({ columns: [], post_processing: [] });
