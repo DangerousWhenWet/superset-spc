@@ -6,6 +6,12 @@ options or chart settings.
 
 ## Unreleased
 
+- MCP tools (#50): `create_spc_chart`, `update_spc_chart` and `get_spc_chart_schema` for Superset's MCP service,
+  as a Superset extension in the package (`superset_spc.mcp.EXTENSION_DIR` in `LOCAL_EXTENSIONS`). The tools check the
+  controls (pydantic models of the control panels) and the dataset columns, run the query, and save the chart with its
+  query context, as Explore does. They answer with the chart ID, the Explore URL and the latest limits and signals.
+  The dev environment has an MCP server (`--profile mcp`) and end-to-end tests through it.
+- dev/check_dist.sh stops when there is no wheel and sdist to test (Docker created the missing directory as root).
 - Query context from form data in Python (#49): `superset_spc.query_context.build(form_data, dataset_id)` gives the
   query context that Explore saves with an SPC chart, so that a chart made by a script or a tool can run without a
   browser (MCP `get_chart_data` fails with MissingQueryContext without one). Shared fixtures keep the port and the

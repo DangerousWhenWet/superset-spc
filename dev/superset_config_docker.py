@@ -13,3 +13,12 @@ except ImportError as exc:
     _SPC_OPERATIONS = []
 
 EXTRA_PANDAS_POSTPROCESSING_OPS = [*_SPC_OPERATIONS]
+
+# The MCP tools for SPC charts, as a local extension (extensions are on in Superset's dev config). The MCP server
+# (`dev/compose.sh --profile mcp up -d`) runs the tools as the dev user admin: never set MCP_DEV_USERNAME in production.
+try:
+    from superset_spc.mcp import EXTENSION_DIR as _SPC_EXTENSION
+except ImportError:
+    _SPC_EXTENSION = None
+LOCAL_EXTENSIONS = [_SPC_EXTENSION] if _SPC_EXTENSION else []
+MCP_DEV_USERNAME = 'admin'

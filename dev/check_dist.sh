@@ -10,6 +10,11 @@
 set -euo pipefail
 
 DIST=$(realpath "${1:-backend/dist}")
+# without this, docker would create a missing $DIST as root and the tests would fail on an empty mount
+if ! compgen -G "$DIST/*.whl" >/dev/null || ! compgen -G "$DIST/*.tar.gz" >/dev/null; then
+    echo "No wheel and sdist in $DIST: build them first (cd backend && python -m build)." >&2
+    exit 1
+fi
 SUPERSET_PINS="pandas==2.3.3 numpy<2.5"                   # Superset 7.0's pyproject.toml
 LOWEST="pandas==2.0.0 numpy==1.23.5"                      # keep in step with backend/pyproject.toml
 MOUNTS=(-v "$DIST:/dist:ro")
