@@ -58,6 +58,23 @@ chart.
 
 The docstrings of the functions describe all options.
 
+## Charts made without a browser
+
+Explore saves a query context with each chart. Superset's MCP `get_chart_data`, and other tools that run a chart
+without a browser, need it: without one, Superset builds a query from the form data that does not use the SPC
+operations. To make a chart with a script, build the query context from its form data:
+
+```python
+import json
+from superset_spc.query_context import build
+
+form_data = {'viz_type': 'spc_xmr', 'x_column': 'measured_at', 'value_column': 'value', 'row_limit': 500}
+query_context = build(form_data, dataset_id=12)
+# store json.dumps(form_data) as the chart's params and json.dumps(query_context) as its query_context
+```
+
+`build` gives the same query context as the chart plugin in Explore, for all five charts.
+
 ## License
 
 Apache-2.0. Refer to [LICENSE](https://github.com/DangerousWhenWet/superset-spc/blob/main/LICENSE).

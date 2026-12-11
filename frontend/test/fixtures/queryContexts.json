@@ -1,0 +1,2048 @@
+[
+  {
+    "name": "xmr minimal",
+    "form_data": {
+      "datasource": "3__table",
+      "viz_type": "spc_xmr",
+      "x_column": "batch",
+      "value_column": "viscosity",
+      "row_limit": 500,
+      "adhoc_filters": []
+    },
+    "expected": {
+      "datasource": {
+        "id": 3,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            "batch",
+            "viscosity"
+          ],
+          "orderby": [
+            [
+              "batch",
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 500,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xmr",
+              "options": {
+                "value": "viscosity",
+                "x": "batch",
+                "x_rules": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "mr_rules": [
+                  1
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "3__table",
+        "viz_type": "spc_xmr",
+        "x_column": "batch",
+        "value_column": "viscosity",
+        "row_limit": 500,
+        "adhoc_filters": [],
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xmr with every option",
+    "form_data": {
+      "datasource": "3__table",
+      "viz_type": "spc_xmr",
+      "x_column": "batch",
+      "value_column": "viscosity",
+      "row_limit": 500,
+      "time_range": "No filter",
+      "url_params": {},
+      "annotation_layers": [],
+      "adhoc_filters": [
+        {
+          "expressionType": "SIMPLE",
+          "subject": "line",
+          "operator": "==",
+          "comparator": "A",
+          "clause": "WHERE"
+        },
+        {
+          "expressionType": "SIMPLE",
+          "subject": "scrap",
+          "operator": "IS NULL",
+          "clause": "WHERE"
+        },
+        {
+          "expressionType": "SQL",
+          "sqlExpression": "batch > 3 -- skip start-up",
+          "clause": "WHERE"
+        },
+        {
+          "expressionType": "SQL",
+          "sqlExpression": "COUNT(*) > 1",
+          "clause": "HAVING"
+        },
+        {
+          "expressionType": "SIMPLE",
+          "subject": "x",
+          "operator": ">",
+          "comparator": 1,
+          "clause": "HAVING"
+        }
+      ],
+      "baseline_mode": "x_range",
+      "baseline_start": 1,
+      "baseline_end": " 20 ",
+      "exclude_mode": "x",
+      "exclude_x": "4, 17,, ",
+      "known_mode": "typed",
+      "known_center": "34",
+      "known_sigma": 0.45,
+      "known_center_column": "locked_center",
+      "lsl": "33",
+      "usl_column": "usl",
+      "target_column": {
+        "sqlExpression": "(lsl + usl) / 2",
+        "label": "mid",
+        "expressionType": "SQL"
+      },
+      "phase_column": {
+        "sqlExpression": "CASE WHEN batch < 20 THEN 'Rev A' ELSE 'Rev B' END",
+        "label": "revision",
+        "expressionType": "SQL"
+      },
+      "phase_limits": true,
+      "tooltip_columns": [
+        "serial",
+        {
+          "sqlExpression": "upper(operator)",
+          "label": "op",
+          "expressionType": "SQL"
+        },
+        "serial",
+        "batch"
+      ],
+      "y_axis_title_column": "measurement",
+      "x_rule_2": false,
+      "mr_rule_1": false,
+      "x_rule_4": true
+    },
+    "expected": {
+      "datasource": {
+        "id": 3,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "time_range": "No filter",
+          "filters": [
+            {
+              "col": "line",
+              "op": "==",
+              "val": "A"
+            },
+            {
+              "col": "scrap",
+              "op": "IS NULL"
+            }
+          ],
+          "extras": {
+            "having": "(COUNT(*) > 1)",
+            "where": "(batch > 3 -- skip start-up\n)"
+          },
+          "applied_time_extras": {},
+          "columns": [
+            "batch",
+            "viscosity",
+            {
+              "sqlExpression": "CASE WHEN batch < 20 THEN 'Rev A' ELSE 'Rev B' END",
+              "label": "revision",
+              "expressionType": "SQL"
+            },
+            "usl",
+            {
+              "sqlExpression": "(lsl + usl) / 2",
+              "label": "mid",
+              "expressionType": "SQL"
+            },
+            "serial",
+            {
+              "sqlExpression": "upper(operator)",
+              "label": "op",
+              "expressionType": "SQL"
+            },
+            "measurement"
+          ],
+          "orderby": [
+            [
+              "batch",
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 500,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xmr",
+              "options": {
+                "value": "viscosity",
+                "x": "batch",
+                "baseline": {
+                  "mode": "x_range",
+                  "start": "1",
+                  "end": "20"
+                },
+                "exclude": {
+                  "x": [
+                    "4",
+                    "17"
+                  ]
+                },
+                "details": [
+                  "serial",
+                  "op",
+                  "measurement"
+                ],
+                "phase": "revision",
+                "stages": true,
+                "spec": {
+                  "lsl": 33,
+                  "usl_column": "usl",
+                  "target_column": "mid"
+                },
+                "x_rules": [
+                  1,
+                  3,
+                  4
+                ],
+                "mr_rules": [],
+                "center": 34,
+                "sigma": 0.45
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "3__table",
+        "viz_type": "spc_xmr",
+        "x_column": "batch",
+        "value_column": "viscosity",
+        "row_limit": 500,
+        "time_range": "No filter",
+        "url_params": {},
+        "annotation_layers": [],
+        "adhoc_filters": [
+          {
+            "expressionType": "SIMPLE",
+            "subject": "line",
+            "operator": "==",
+            "comparator": "A",
+            "clause": "WHERE"
+          },
+          {
+            "expressionType": "SIMPLE",
+            "subject": "scrap",
+            "operator": "IS NULL",
+            "clause": "WHERE"
+          },
+          {
+            "expressionType": "SQL",
+            "sqlExpression": "batch > 3 -- skip start-up",
+            "clause": "WHERE"
+          },
+          {
+            "expressionType": "SQL",
+            "sqlExpression": "COUNT(*) > 1",
+            "clause": "HAVING"
+          },
+          {
+            "expressionType": "SIMPLE",
+            "subject": "x",
+            "operator": ">",
+            "comparator": 1,
+            "clause": "HAVING"
+          }
+        ],
+        "baseline_mode": "x_range",
+        "baseline_start": 1,
+        "baseline_end": " 20 ",
+        "exclude_mode": "x",
+        "exclude_x": "4, 17,, ",
+        "known_mode": "typed",
+        "known_center": "34",
+        "known_sigma": 0.45,
+        "known_center_column": "locked_center",
+        "lsl": "33",
+        "usl_column": "usl",
+        "target_column": {
+          "sqlExpression": "(lsl + usl) / 2",
+          "label": "mid",
+          "expressionType": "SQL"
+        },
+        "phase_column": {
+          "sqlExpression": "CASE WHEN batch < 20 THEN 'Rev A' ELSE 'Rev B' END",
+          "label": "revision",
+          "expressionType": "SQL"
+        },
+        "phase_limits": true,
+        "tooltip_columns": [
+          "serial",
+          {
+            "sqlExpression": "upper(operator)",
+            "label": "op",
+            "expressionType": "SQL"
+          },
+          "serial",
+          "batch"
+        ],
+        "y_axis_title_column": "measurement",
+        "x_rule_2": false,
+        "mr_rule_1": false,
+        "x_rule_4": true,
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xmr known values from columns and flag columns",
+    "form_data": {
+      "datasource": "3__table",
+      "viz_type": "spc_xmr",
+      "x_column": "measured_at",
+      "value_column": "value",
+      "row_limit": "250",
+      "known_mode": "columns",
+      "known_center": "34",
+      "known_center_column": "locked_center",
+      "known_sigma_column": {
+        "sqlExpression": "locked_sigma * 1.0",
+        "label": "sigma",
+        "expressionType": "SQL"
+      },
+      "baseline_mode": "column",
+      "baseline_column": "trial",
+      "exclude_mode": "column",
+      "exclude_column": "trial",
+      "baseline_n": 5,
+      "granularity_sqla": null,
+      "series_columns": null,
+      "order_desc": false,
+      "custom_params": {
+        "a": 1
+      },
+      "where": "value IS NOT NULL",
+      "url_params": null,
+      "phase_column": "revision",
+      "phase_limits": false
+    },
+    "expected": {
+      "datasource": {
+        "id": 3,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "granularity": null,
+          "filters": [],
+          "extras": {
+            "having": "",
+            "where": "(value IS NOT NULL)"
+          },
+          "applied_time_extras": {},
+          "columns": [
+            "measured_at",
+            "value",
+            "trial",
+            "revision",
+            "locked_center",
+            {
+              "sqlExpression": "locked_sigma * 1.0",
+              "label": "sigma",
+              "expressionType": "SQL"
+            }
+          ],
+          "orderby": [
+            [
+              "measured_at",
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 250,
+          "series_columns": null,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": false,
+          "custom_params": {
+            "a": 1
+          },
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xmr",
+              "options": {
+                "value": "value",
+                "x": "measured_at",
+                "baseline": {
+                  "mode": "column",
+                  "column": "trial"
+                },
+                "exclude": {
+                  "column": "trial"
+                },
+                "phase": "revision",
+                "x_rules": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "mr_rules": [
+                  1
+                ],
+                "center_column": "locked_center",
+                "sigma_column": "sigma"
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "3__table",
+        "viz_type": "spc_xmr",
+        "x_column": "measured_at",
+        "value_column": "value",
+        "row_limit": "250",
+        "known_mode": "columns",
+        "known_center": "34",
+        "known_center_column": "locked_center",
+        "known_sigma_column": {
+          "sqlExpression": "locked_sigma * 1.0",
+          "label": "sigma",
+          "expressionType": "SQL"
+        },
+        "baseline_mode": "column",
+        "baseline_column": "trial",
+        "exclude_mode": "column",
+        "exclude_column": "trial",
+        "baseline_n": 5,
+        "granularity_sqla": null,
+        "series_columns": null,
+        "order_desc": false,
+        "custom_params": {
+          "a": 1
+        },
+        "where": "value IS NOT NULL",
+        "url_params": null,
+        "phase_column": "revision",
+        "phase_limits": false,
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xmr first n and bad numbers",
+    "form_data": {
+      "datasource": "3__table",
+      "viz_type": "spc_xmr",
+      "x_column": "batch",
+      "value_column": "viscosity",
+      "baseline_mode": "first_n",
+      "baseline_n": "19.7",
+      "known_center": "abc",
+      "known_sigma": "  ",
+      "lsl": "",
+      "usl": "1e2",
+      "target": "x",
+      "exclude_mode": "none",
+      "exclude_x": "4"
+    },
+    "expected": {
+      "datasource": {
+        "id": 3,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            "batch",
+            "viscosity"
+          ],
+          "orderby": [
+            [
+              "batch",
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xmr",
+              "options": {
+                "value": "viscosity",
+                "x": "batch",
+                "baseline": {
+                  "mode": "first_n",
+                  "n": 19
+                },
+                "spec": {
+                  "usl": 100
+                },
+                "x_rules": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "mr_rules": [
+                  1
+                ],
+                "sigma": 0
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "3__table",
+        "viz_type": "spc_xmr",
+        "x_column": "batch",
+        "value_column": "viscosity",
+        "baseline_mode": "first_n",
+        "baseline_n": "19.7",
+        "known_center": "abc",
+        "known_sigma": "  ",
+        "lsl": "",
+        "usl": "1e2",
+        "target": "x",
+        "exclude_mode": "none",
+        "exclude_x": "4",
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xmr without a value column",
+    "form_data": {
+      "datasource": "3__table",
+      "viz_type": "spc_xmr",
+      "x_column": "batch",
+      "row_limit": 500
+    },
+    "expected": {
+      "datasource": {
+        "id": 3,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            "batch"
+          ],
+          "orderby": [
+            [
+              "batch",
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 500,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": []
+        }
+      ],
+      "form_data": {
+        "datasource": "3__table",
+        "viz_type": "spc_xmr",
+        "x_column": "batch",
+        "row_limit": 500,
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xbar-r minimal",
+    "form_data": {
+      "datasource": "5__table",
+      "viz_type": "spc_xbar_r",
+      "x_axis": "sample",
+      "value_column": "diameter",
+      "row_limit": 100,
+      "adhoc_filters": []
+    },
+    "expected": {
+      "datasource": {
+        "id": 5,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            {
+              "columnType": "BASE_AXIS",
+              "sqlExpression": "sample",
+              "label": "sample",
+              "expressionType": "SQL",
+              "isColumnReference": true
+            }
+          ],
+          "metrics": [
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "COUNT",
+              "label": "__spc_n"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "AVG",
+              "label": "__spc_mean"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "MIN",
+              "label": "__spc_min"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_max"
+            }
+          ],
+          "orderby": [
+            [
+              {
+                "columnType": "BASE_AXIS",
+                "sqlExpression": "sample",
+                "label": "sample",
+                "expressionType": "SQL",
+                "isColumnReference": true
+              },
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 100,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xbar_r",
+              "options": {
+                "stats": {
+                  "n": "__spc_n",
+                  "mean": "__spc_mean",
+                  "min": "__spc_min",
+                  "max": "__spc_max"
+                },
+                "x": "sample",
+                "sigma_method": "mvlue",
+                "xbar_rules": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "r_rules": [
+                  1
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "5__table",
+        "viz_type": "spc_xbar_r",
+        "x_axis": "sample",
+        "value_column": "diameter",
+        "row_limit": 100,
+        "adhoc_filters": [],
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xbar-r with every option",
+    "form_data": {
+      "datasource": "5__table",
+      "viz_type": "spc_xbar_r",
+      "x_axis": "measured_at",
+      "time_grain_sqla": "PT1H",
+      "value_column": "diameter",
+      "row_limit": 100,
+      "adhoc_filters": [
+        {
+          "expressionType": "SIMPLE",
+          "subject": "line",
+          "operator": "==",
+          "comparator": "A",
+          "clause": "WHERE"
+        },
+        {
+          "expressionType": "SQL",
+          "sqlExpression": "batch > 3 -- skip start-up",
+          "clause": "WHERE"
+        }
+      ],
+      "lsl": 73.95,
+      "usl_column": "usl",
+      "target": "74",
+      "sigma_method": "uwave",
+      "known_mode": "columns",
+      "known_center_column": "locked_center",
+      "known_sigma_column": "locked_sigma",
+      "tooltip_columns": [
+        "serial",
+        "trial",
+        {
+          "sqlExpression": "lower(op)",
+          "label": "op",
+          "expressionType": "SQL"
+        }
+      ],
+      "tooltip_metrics": [
+        {
+          "expressionType": "SIMPLE",
+          "column": {
+            "column_name": "built_at"
+          },
+          "aggregate": "MIN",
+          "label": "first built"
+        },
+        "count"
+      ],
+      "y_axis_title_column": {
+        "sqlExpression": "measurement",
+        "label": "name",
+        "expressionType": "SQL"
+      },
+      "phase_column": "tool",
+      "phase_limits": true,
+      "baseline_mode": "first_n",
+      "baseline_n": "25",
+      "exclude_mode": "column",
+      "exclude_column": "trial",
+      "xbar_rule_3": false,
+      "r_rule_1": false
+    },
+    "expected": {
+      "datasource": {
+        "id": 5,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [
+            {
+              "col": "line",
+              "op": "==",
+              "val": "A"
+            }
+          ],
+          "extras": {
+            "time_grain_sqla": "PT1H",
+            "having": "",
+            "where": "(batch > 3 -- skip start-up\n)"
+          },
+          "applied_time_extras": {},
+          "columns": [
+            {
+              "timeGrain": "PT1H",
+              "columnType": "BASE_AXIS",
+              "sqlExpression": "measured_at",
+              "label": "measured_at",
+              "expressionType": "SQL",
+              "isColumnReference": true
+            },
+            "trial"
+          ],
+          "metrics": [
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "COUNT",
+              "label": "__spc_n"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "AVG",
+              "label": "__spc_mean"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "MIN",
+              "label": "__spc_min"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_max"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "STDDEV_SAMP",
+              "label": "__spc_std"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "usl"
+              },
+              "aggregate": "MIN",
+              "label": "__spc_usl"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "tool"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_phase"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "locked_center"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_known_center"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "locked_sigma"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_known_sigma"
+            },
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "STRING_AGG(DISTINCT CAST(\"serial\" AS TEXT), ', ' ORDER BY CAST(\"serial\" AS TEXT))",
+              "label": "serial"
+            },
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "STRING_AGG(DISTINCT CAST((lower(op)) AS TEXT), ', ' ORDER BY CAST((lower(op)) AS TEXT))",
+              "label": "op"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "built_at"
+              },
+              "aggregate": "MIN",
+              "label": "first built"
+            },
+            "count",
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "MIN(measurement)",
+              "label": "__title_min"
+            },
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "MAX(measurement)",
+              "label": "__title_max"
+            }
+          ],
+          "orderby": [
+            [
+              {
+                "timeGrain": "PT1H",
+                "columnType": "BASE_AXIS",
+                "sqlExpression": "measured_at",
+                "label": "measured_at",
+                "expressionType": "SQL",
+                "isColumnReference": true
+              },
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 100,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xbar_r",
+              "options": {
+                "stats": {
+                  "n": "__spc_n",
+                  "mean": "__spc_mean",
+                  "min": "__spc_min",
+                  "max": "__spc_max",
+                  "std": "__spc_std"
+                },
+                "x": "measured_at",
+                "baseline": {
+                  "mode": "first_n",
+                  "n": 25
+                },
+                "exclude": {
+                  "column": "trial"
+                },
+                "details": [
+                  "serial",
+                  "trial",
+                  "op",
+                  "first built",
+                  "count",
+                  "__title_min",
+                  "__title_max"
+                ],
+                "phase": "__spc_phase",
+                "stages": true,
+                "spec": {
+                  "lsl": 73.95,
+                  "usl_column": "__spc_usl",
+                  "target": 74
+                },
+                "sigma_method": "uwave",
+                "xbar_rules": [
+                  1,
+                  2,
+                  4
+                ],
+                "r_rules": [],
+                "center_column": "__spc_known_center",
+                "sigma_column": "__spc_known_sigma"
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "5__table",
+        "viz_type": "spc_xbar_r",
+        "x_axis": "measured_at",
+        "time_grain_sqla": "PT1H",
+        "value_column": "diameter",
+        "row_limit": 100,
+        "adhoc_filters": [
+          {
+            "expressionType": "SIMPLE",
+            "subject": "line",
+            "operator": "==",
+            "comparator": "A",
+            "clause": "WHERE"
+          },
+          {
+            "expressionType": "SQL",
+            "sqlExpression": "batch > 3 -- skip start-up",
+            "clause": "WHERE"
+          }
+        ],
+        "lsl": 73.95,
+        "usl_column": "usl",
+        "target": "74",
+        "sigma_method": "uwave",
+        "known_mode": "columns",
+        "known_center_column": "locked_center",
+        "known_sigma_column": "locked_sigma",
+        "tooltip_columns": [
+          "serial",
+          "trial",
+          {
+            "sqlExpression": "lower(op)",
+            "label": "op",
+            "expressionType": "SQL"
+          }
+        ],
+        "tooltip_metrics": [
+          {
+            "expressionType": "SIMPLE",
+            "column": {
+              "column_name": "built_at"
+            },
+            "aggregate": "MIN",
+            "label": "first built"
+          },
+          "count"
+        ],
+        "y_axis_title_column": {
+          "sqlExpression": "measurement",
+          "label": "name",
+          "expressionType": "SQL"
+        },
+        "phase_column": "tool",
+        "phase_limits": true,
+        "baseline_mode": "first_n",
+        "baseline_n": "25",
+        "exclude_mode": "column",
+        "exclude_column": "trial",
+        "xbar_rule_3": false,
+        "r_rule_1": false,
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xbar-r custom sql subgroup and value",
+    "form_data": {
+      "datasource": "5__table",
+      "viz_type": "spc_xbar_r",
+      "x_axis": {
+        "sqlExpression": "lot_no / 10",
+        "label": "lot",
+        "expressionType": "SQL"
+      },
+      "time_grain_sqla": null,
+      "value_column": {
+        "sqlExpression": "diameter * 1000",
+        "label": "microns",
+        "expressionType": "SQL"
+      },
+      "known_center": 74000,
+      "tooltip_columns": [
+        "lot"
+      ],
+      "baseline_mode": "x_range",
+      "baseline_start": "",
+      "baseline_end": null
+    },
+    "expected": {
+      "datasource": {
+        "id": 5,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "time_grain_sqla": null,
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            {
+              "timeGrain": null,
+              "columnType": "BASE_AXIS",
+              "sqlExpression": "lot_no / 10",
+              "label": "lot",
+              "expressionType": "SQL"
+            }
+          ],
+          "metrics": [
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "COUNT(diameter * 1000)",
+              "label": "__spc_n"
+            },
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "AVG(diameter * 1000)",
+              "label": "__spc_mean"
+            },
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "MIN(diameter * 1000)",
+              "label": "__spc_min"
+            },
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "MAX(diameter * 1000)",
+              "label": "__spc_max"
+            }
+          ],
+          "orderby": [
+            [
+              {
+                "timeGrain": null,
+                "columnType": "BASE_AXIS",
+                "sqlExpression": "lot_no / 10",
+                "label": "lot",
+                "expressionType": "SQL"
+              },
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xbar_r",
+              "options": {
+                "stats": {
+                  "n": "__spc_n",
+                  "mean": "__spc_mean",
+                  "min": "__spc_min",
+                  "max": "__spc_max"
+                },
+                "x": "lot",
+                "sigma_method": "mvlue",
+                "xbar_rules": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "r_rules": [
+                  1
+                ],
+                "center": 74000
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "5__table",
+        "viz_type": "spc_xbar_r",
+        "x_axis": {
+          "sqlExpression": "lot_no / 10",
+          "label": "lot",
+          "expressionType": "SQL"
+        },
+        "time_grain_sqla": null,
+        "value_column": {
+          "sqlExpression": "diameter * 1000",
+          "label": "microns",
+          "expressionType": "SQL"
+        },
+        "known_center": 74000,
+        "tooltip_columns": [
+          "lot"
+        ],
+        "baseline_mode": "x_range",
+        "baseline_start": "",
+        "baseline_end": null,
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xbar-s",
+    "form_data": {
+      "datasource": "5__table",
+      "viz_type": "spc_xbar_s",
+      "x_axis": "sample",
+      "value_column": "diameter",
+      "row_limit": 100,
+      "sigma_method": "rmsdf",
+      "known_sigma": "0.01",
+      "lsl_column": "lsl",
+      "target_column": "target",
+      "s_rule_1": false,
+      "tooltip_columns": [
+        "serial"
+      ],
+      "baseline_mode": "x_range",
+      "baseline_end": "20",
+      "exclude_mode": "x",
+      "exclude_x": "7"
+    },
+    "expected": {
+      "datasource": {
+        "id": 5,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            {
+              "columnType": "BASE_AXIS",
+              "sqlExpression": "sample",
+              "label": "sample",
+              "expressionType": "SQL",
+              "isColumnReference": true
+            }
+          ],
+          "metrics": [
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "COUNT",
+              "label": "__spc_n"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "AVG",
+              "label": "__spc_mean"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "STDDEV_SAMP",
+              "label": "__spc_std"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "lsl"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_lsl"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "target"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_target"
+            },
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "STRING_AGG(DISTINCT CAST(\"serial\" AS TEXT), ', ' ORDER BY CAST(\"serial\" AS TEXT))",
+              "label": "serial"
+            }
+          ],
+          "orderby": [
+            [
+              {
+                "columnType": "BASE_AXIS",
+                "sqlExpression": "sample",
+                "label": "sample",
+                "expressionType": "SQL",
+                "isColumnReference": true
+              },
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 100,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xbar_s",
+              "options": {
+                "stats": {
+                  "n": "__spc_n",
+                  "mean": "__spc_mean",
+                  "std": "__spc_std"
+                },
+                "x": "sample",
+                "baseline": {
+                  "mode": "x_range",
+                  "start": null,
+                  "end": "20"
+                },
+                "exclude": {
+                  "x": [
+                    "7"
+                  ]
+                },
+                "details": [
+                  "serial"
+                ],
+                "spec": {
+                  "lsl_column": "__spc_lsl",
+                  "target_column": "__spc_target"
+                },
+                "sigma_method": "rmsdf",
+                "xbar_rules": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "s_rules": [],
+                "sigma": 0.01
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "5__table",
+        "viz_type": "spc_xbar_s",
+        "x_axis": "sample",
+        "value_column": "diameter",
+        "row_limit": 100,
+        "sigma_method": "rmsdf",
+        "known_sigma": "0.01",
+        "lsl_column": "lsl",
+        "target_column": "target",
+        "s_rule_1": false,
+        "tooltip_columns": [
+          "serial"
+        ],
+        "baseline_mode": "x_range",
+        "baseline_end": "20",
+        "exclude_mode": "x",
+        "exclude_x": "7",
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "xbar-s unknown sigma method and known columns",
+    "form_data": {
+      "datasource": "5__table",
+      "viz_type": "spc_xbar_s",
+      "x_axis": "sample",
+      "time_grain_sqla": "P1D",
+      "value_column": "diameter",
+      "sigma_method": "bogus",
+      "known_mode": "columns",
+      "known_sigma_column": "locked_sigma"
+    },
+    "expected": {
+      "datasource": {
+        "id": 5,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "time_grain_sqla": "P1D",
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            {
+              "timeGrain": "P1D",
+              "columnType": "BASE_AXIS",
+              "sqlExpression": "sample",
+              "label": "sample",
+              "expressionType": "SQL",
+              "isColumnReference": true
+            }
+          ],
+          "metrics": [
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "COUNT",
+              "label": "__spc_n"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "AVG",
+              "label": "__spc_mean"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "diameter"
+              },
+              "aggregate": "STDDEV_SAMP",
+              "label": "__spc_std"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "locked_sigma"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_known_sigma"
+            }
+          ],
+          "orderby": [
+            [
+              {
+                "timeGrain": "P1D",
+                "columnType": "BASE_AXIS",
+                "sqlExpression": "sample",
+                "label": "sample",
+                "expressionType": "SQL",
+                "isColumnReference": true
+              },
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_xbar_s",
+              "options": {
+                "stats": {
+                  "n": "__spc_n",
+                  "mean": "__spc_mean",
+                  "std": "__spc_std"
+                },
+                "x": "sample",
+                "sigma_method": "mvlue",
+                "xbar_rules": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "s_rules": [
+                  1
+                ],
+                "sigma_column": "__spc_known_sigma"
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "5__table",
+        "viz_type": "spc_xbar_s",
+        "x_axis": "sample",
+        "time_grain_sqla": "P1D",
+        "value_column": "diameter",
+        "sigma_method": "bogus",
+        "known_mode": "columns",
+        "known_sigma_column": "locked_sigma",
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "p chart",
+    "form_data": {
+      "datasource": "7__table",
+      "viz_type": "spc_p",
+      "x_axis": "sample",
+      "row_limit": 200,
+      "nonconforming_metric": {
+        "expressionType": "SIMPLE",
+        "column": {
+          "column_name": "defective"
+        },
+        "aggregate": "SUM",
+        "label": "Nonconforming"
+      },
+      "inspected_metric": "count",
+      "known_p": "0.2",
+      "p_rule_4": false,
+      "phase_column": "trial",
+      "tooltip_columns": [
+        "operator"
+      ],
+      "tooltip_metrics": [
+        {
+          "sqlExpression": "MAX(defective)",
+          "label": "worst",
+          "expressionType": "SQL"
+        }
+      ],
+      "y_axis_title_column": "product",
+      "usl": "0.3",
+      "adhoc_filters": [
+        {
+          "expressionType": "SIMPLE",
+          "subject": "line",
+          "operator": "==",
+          "comparator": "A",
+          "clause": "WHERE"
+        }
+      ]
+    },
+    "expected": {
+      "datasource": {
+        "id": 7,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [
+            {
+              "col": "line",
+              "op": "==",
+              "val": "A"
+            }
+          ],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            {
+              "columnType": "BASE_AXIS",
+              "sqlExpression": "sample",
+              "label": "sample",
+              "expressionType": "SQL",
+              "isColumnReference": true
+            }
+          ],
+          "metrics": [
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "defective"
+              },
+              "aggregate": "SUM",
+              "label": "Nonconforming"
+            },
+            "count",
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "trial"
+              },
+              "aggregate": "MAX",
+              "label": "__spc_phase"
+            },
+            {
+              "expressionType": "SQL",
+              "sqlExpression": "STRING_AGG(DISTINCT CAST(\"operator\" AS TEXT), ', ' ORDER BY CAST(\"operator\" AS TEXT))",
+              "label": "operator"
+            },
+            {
+              "sqlExpression": "MAX(defective)",
+              "label": "worst",
+              "expressionType": "SQL"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "product"
+              },
+              "aggregate": "MIN",
+              "label": "__title_min"
+            },
+            {
+              "expressionType": "SIMPLE",
+              "column": {
+                "column_name": "product"
+              },
+              "aggregate": "MAX",
+              "label": "__title_max"
+            }
+          ],
+          "orderby": [
+            [
+              {
+                "columnType": "BASE_AXIS",
+                "sqlExpression": "sample",
+                "label": "sample",
+                "expressionType": "SQL",
+                "isColumnReference": true
+              },
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 200,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_p",
+              "options": {
+                "nonconforming": "Nonconforming",
+                "inspected": "count",
+                "x": "sample",
+                "details": [
+                  "operator",
+                  "worst",
+                  "__title_min",
+                  "__title_max"
+                ],
+                "phase": "__spc_phase",
+                "spec": {
+                  "usl": 0.3
+                },
+                "rules": [
+                  1,
+                  2,
+                  3
+                ],
+                "p": 0.2
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "7__table",
+        "viz_type": "spc_p",
+        "x_axis": "sample",
+        "row_limit": 200,
+        "nonconforming_metric": {
+          "expressionType": "SIMPLE",
+          "column": {
+            "column_name": "defective"
+          },
+          "aggregate": "SUM",
+          "label": "Nonconforming"
+        },
+        "inspected_metric": "count",
+        "known_p": "0.2",
+        "p_rule_4": false,
+        "phase_column": "trial",
+        "tooltip_columns": [
+          "operator"
+        ],
+        "tooltip_metrics": [
+          {
+            "sqlExpression": "MAX(defective)",
+            "label": "worst",
+            "expressionType": "SQL"
+          }
+        ],
+        "y_axis_title_column": "product",
+        "usl": "0.3",
+        "adhoc_filters": [
+          {
+            "expressionType": "SIMPLE",
+            "subject": "line",
+            "operator": "==",
+            "comparator": "A",
+            "clause": "WHERE"
+          }
+        ],
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "p chart without metrics",
+    "form_data": {
+      "datasource": "7__table",
+      "viz_type": "spc_p",
+      "x_axis": "sample"
+    },
+    "expected": {
+      "datasource": {
+        "id": 7,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            {
+              "columnType": "BASE_AXIS",
+              "sqlExpression": "sample",
+              "label": "sample",
+              "expressionType": "SQL",
+              "isColumnReference": true
+            }
+          ],
+          "metrics": [],
+          "orderby": [
+            [
+              {
+                "columnType": "BASE_AXIS",
+                "sqlExpression": "sample",
+                "label": "sample",
+                "expressionType": "SQL",
+                "isColumnReference": true
+              },
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": []
+        }
+      ],
+      "form_data": {
+        "datasource": "7__table",
+        "viz_type": "spc_p",
+        "x_axis": "sample",
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "overview",
+    "form_data": {
+      "datasource": "9__table",
+      "viz_type": "spc_overview",
+      "series_column": "measurement",
+      "x_column": "measured_at",
+      "value_column": "value",
+      "row_limit": 50000,
+      "known_center_column": "locked_center",
+      "known_sigma_column": null,
+      "lsl_column": "lsl",
+      "usl_column": {
+        "sqlExpression": "usl",
+        "label": "upper",
+        "expressionType": "SQL"
+      },
+      "recent_points": "30",
+      "trend_points": "1",
+      "baseline_mode": "first_n",
+      "baseline_n": 20,
+      "exclude_mode": "column",
+      "exclude_column": "trial",
+      "x_rule_1": false,
+      "adhoc_filters": [
+        {
+          "expressionType": "SIMPLE",
+          "subject": "line",
+          "operator": "==",
+          "comparator": "A",
+          "clause": "WHERE"
+        }
+      ],
+      "tooltip_columns": [
+        "serial"
+      ],
+      "phase_column": "revision"
+    },
+    "expected": {
+      "datasource": {
+        "id": 9,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [
+            {
+              "col": "line",
+              "op": "==",
+              "val": "A"
+            }
+          ],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            "measurement",
+            "measured_at",
+            "value",
+            "trial",
+            "locked_center",
+            "lsl",
+            {
+              "sqlExpression": "usl",
+              "label": "upper",
+              "expressionType": "SQL"
+            }
+          ],
+          "orderby": [
+            [
+              "measured_at",
+              false
+            ]
+          ],
+          "annotation_layers": [],
+          "row_limit": 50000,
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": [
+            {
+              "operation": "spc_overview",
+              "options": {
+                "series": "measurement",
+                "value": "value",
+                "x": "measured_at",
+                "baseline": {
+                  "mode": "first_n",
+                  "n": 20
+                },
+                "exclude": {
+                  "column": "trial"
+                },
+                "center_column": "locked_center",
+                "lsl": "lsl",
+                "usl": "upper",
+                "recent": 30,
+                "x_rules": [
+                  2,
+                  3,
+                  4
+                ],
+                "mr_rules": [
+                  1
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "form_data": {
+        "datasource": "9__table",
+        "viz_type": "spc_overview",
+        "series_column": "measurement",
+        "x_column": "measured_at",
+        "value_column": "value",
+        "row_limit": 50000,
+        "known_center_column": "locked_center",
+        "known_sigma_column": null,
+        "lsl_column": "lsl",
+        "usl_column": {
+          "sqlExpression": "usl",
+          "label": "upper",
+          "expressionType": "SQL"
+        },
+        "recent_points": "30",
+        "trend_points": "1",
+        "baseline_mode": "first_n",
+        "baseline_n": 20,
+        "exclude_mode": "column",
+        "exclude_column": "trial",
+        "x_rule_1": false,
+        "adhoc_filters": [
+          {
+            "expressionType": "SIMPLE",
+            "subject": "line",
+            "operator": "==",
+            "comparator": "A",
+            "clause": "WHERE"
+          }
+        ],
+        "tooltip_columns": [
+          "serial"
+        ],
+        "phase_column": "revision",
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  },
+  {
+    "name": "overview without x",
+    "form_data": {
+      "datasource": "9__table",
+      "viz_type": "spc_overview",
+      "series_column": "measurement",
+      "value_column": "value"
+    },
+    "expected": {
+      "datasource": {
+        "id": 9,
+        "type": "table"
+      },
+      "force": false,
+      "queries": [
+        {
+          "filters": [],
+          "extras": {
+            "having": "",
+            "where": ""
+          },
+          "applied_time_extras": {},
+          "columns": [
+            "measurement",
+            "value"
+          ],
+          "orderby": [],
+          "annotation_layers": [],
+          "series_limit": 0,
+          "group_others_when_limit_reached": false,
+          "order_desc": true,
+          "url_params": {},
+          "custom_params": {},
+          "custom_form_data": {},
+          "post_processing": []
+        }
+      ],
+      "form_data": {
+        "datasource": "9__table",
+        "viz_type": "spc_overview",
+        "series_column": "measurement",
+        "value_column": "value",
+        "force": false,
+        "result_format": "json",
+        "result_type": "full"
+      },
+      "result_format": "json",
+      "result_type": "full"
+    }
+  }
+]

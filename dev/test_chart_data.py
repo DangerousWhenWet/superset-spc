@@ -5,6 +5,7 @@ Needs the dev environment up and the datasets loaded (dev/load_datasets.py); ski
 '''
 # pylint: disable=missing-function-docstring,redefined-outer-name  # test names are the documentation; pytest fixtures
 import io
+import json
 import math
 import pathlib as pl
 import time
@@ -16,6 +17,7 @@ import pytest
 from load_datasets import measurements_csv
 from superset_api import SupersetClient, SupersetError, is_reachable
 from superset_spc import spc_overview, spc_p, spc_xbar_r, spc_xbar_s, spc_xmr
+from superset_spc.query_context import build
 
 pytestmark = pytest.mark.skipif(not is_reachable(), reason='no dev Superset reachable at SUPERSET_URL')
 VISCOSITY_CSV = pl.Path(__file__).parent / 'datasets' / 'viscosity.csv'
@@ -476,3 +478,33 @@ def test_xbar_r_known_values_from_columns_as_subgroup_metrics(client):
     assert {row['spc_xbar_cl'] for row in result['data']} == {74.0}
     with pytest.raises(SupersetError, match='not both'):
         aggregated(client, 'pistonrings', 'sample', metrics, operation='spc_xbar_r', options={**options, 'center': 74})
+
+
+def _saved_spc_charts(client):
+    charts = client.request('GET', '/api/v1/chart/?q=(page_size:100,columns:!(id,viz_type))')['result']
+    saved = [client.request('GET', f"/api/v1/chart/{chart['id']}")['result'] for chart in charts
+             if chart['viz_type'].startswith('spc_')]
+    if not saved:
+        pytest.skip('no SPC charts saved in the dev Superset')
+    return saved
+
+
+def test_query_context_from_form_data_matches_the_one_explore_saved(client):
+    compared = 0
+    for chart in _saved_spc_charts(client):
+        if not chart.get('query_context'):
+            continue
+        stored = json.loads(chart['query_context'])
+        built = build(json.loads(chart['params']))
+        stored['form_data'].pop('slice_id', None)  # Explore adds it when it overwrites a chart
+        assert built == stored, chart['slice_name']
+        compared += 1
+    assert compared
+
+
+def test_query_context_from_form_data_runs(client):
+    for chart in _saved_spc_charts(client):
+        context = build(json.loads(chart['params']))
+        result = client.request('POST', '/api/v1/chart/data', context)['result'][0]
+        assert result['rowcount'] > 0 and any(name.startswith('spc_') for name in result['colnames']), \
+            chart['slice_name']
