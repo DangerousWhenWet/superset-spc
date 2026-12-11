@@ -6,6 +6,15 @@ options or chart settings.
 
 ## Unreleased
 
+- Known values from columns (#47): on the XmR, X̄-R and X̄-S charts, "Known values" chooses "Typed" (as before) or
+  "From columns": "Known center column" and "Known sigma column", for example from a table of locked limits. The
+  chart uses the latest value of each column (with limits for each phase, of each phase); where a column is empty,
+  that value is calculated. A chart whose measurement a dashboard filter selects thus gets the locked limits of that
+  measurement, also when the filter removes its baseline points. The subgroup charts take the largest value of each
+  subgroup. Backend options `center_column` and `sigma_column` on `spc_xmr`, `spc_xbar_r` and `spc_xbar_s`; a typed
+  value and a column for the same value are rejected. With a column, the result has `spc_known_center` /
+  `spc_known_sigma`: whether the limits of each point use a value of the column.
+
 ## 0.4.0 (2026-12-09)
 
 This release also contains the work of the 0.2.0 and 0.3.0 milestones; they were not released separately.

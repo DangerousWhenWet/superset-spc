@@ -1,8 +1,17 @@
 import { t } from '@apache-superset/core/translation';
 import { ControlPanelSectionConfig, ControlSetItem, sharedControls } from '@superset-ui/chart-controls';
 import { AdhocColumn, AdhocMetric, getColumnLabel, isPhysicalColumn, QueryFormColumn } from '@superset-ui/core';
-import { SharedFormData } from '../types';
-import { flagColumns, PHASE_METRIC_LABEL, SPEC_METRIC_LABELS, SpecName, specColumns } from './options';
+import { KnownFormData, SharedFormData } from '../types';
+import {
+  flagColumns,
+  KNOWN_METRIC_LABELS,
+  KnownName,
+  knownColumns,
+  PHASE_METRIC_LABEL,
+  SPEC_METRIC_LABELS,
+  SpecName,
+  specColumns,
+} from './options';
 import { TooltipField, tooltipFields } from './tooltip';
 
 /**
@@ -128,4 +137,15 @@ export function phaseMetrics(formData: SharedFormData): AdhocMetric[] {
   return formData.phase_column
     ? aggregateMetrics(formData.phase_column, { phase: PHASE_METRIC_LABEL }, { phase: 'MAX' })
     : [];
+}
+
+/** The known values of each subgroup, from the known-value columns: the largest value of its rows. */
+export function knownMetrics(formData: KnownFormData): AdhocMetric[] {
+  return Object.entries(knownColumns(formData)).flatMap(([name, column]) =>
+    aggregateMetrics(
+      column as QueryFormColumn,
+      { [name]: KNOWN_METRIC_LABELS[name as KnownName] },
+      { [name]: 'MAX' },
+    ),
+  );
 }

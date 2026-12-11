@@ -599,9 +599,17 @@ function summaryRow(input: ChartOptionInput): { row?: SpcRow; n?: number; sizesV
   return { row: matching[matching.length - 1], n, sizesVary: counts.size > 1 };
 }
 
-/** Where the limits come from: known values, all points, or the range of x values of the baseline. */
+/**
+ * Where the limits come from: known values, all points, or the range of x values of the baseline. Known values are
+ * typed (`input.known`) or come from columns, which the backend marks in the rows whose limits use them.
+ */
 function limitsSource(input: ChartOptionInput): string {
-  const { known = {} } = input;
+  const { row: limitsRow } = summaryRow(input);
+  const known = {
+    ...input.known,
+    center: Boolean(input.known?.center) || limitsRow?.spc_known_center === true,
+    sigma: Boolean(input.known?.sigma) || limitsRow?.spc_known_sigma === true,
+  };
   const { rows, xLabels, phase } = summaryRows(input);
   const word = input.spec.pointsWord ?? t('points');
   const limits = phase !== undefined ? t('limits of phase %s', phase) : t('limits');

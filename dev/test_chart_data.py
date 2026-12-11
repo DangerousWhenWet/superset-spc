@@ -434,3 +434,45 @@ def test_limits_for_each_phase_from_postgres(client, dataset_id):
     assert b[0]['spc_x_cl'] == pytest.approx(sum(row['spc_x'] for row in b[:10]) / 10)
     assert b[0]['spc_mr'] is None
     assert [row['spc_baseline'] for row in rows] == [True] * 10 + [False] * 9 + [True] * 10 + [False] * (len(b) - 10)
+
+
+def _sql_column(expression, label):
+    return {'sqlExpression': expression, 'label': label, 'expressionType': 'SQL'}
+
+
+def test_xmr_known_values_from_columns_without_baseline_rows(client):
+    # locked limits joined to the data, and a filter that leaves none of the baseline (trial) rows in the query
+    locked = [_sql_column("CASE WHEN measurement = 'thickness_D' THEN 2.5 END", 'locked_center'),
+              _sql_column('0.1', 'locked_sigma')]
+    options = {'value': 'value', 'x': 'measured_at', 'baseline': {'mode': 'column', 'column': 'trial'},
+               'center_column': 'locked_center', 'sigma_column': 'locked_sigma'}
+    payload = {
+        'datasource': {'id': _dataset(client, 'measurements'), 'type': 'table'},
+        'force': True,
+        'queries': [{
+            'columns': ['measured_at', 'value', 'trial', *locked],
+            'filters': [{'col': 'measurement', 'op': '==', 'val': 'thickness_D'},
+                        {'col': 'trial', 'op': '==', 'val': False}],
+            'orderby': [['measured_at', False]],
+            'row_limit': 10000,
+            'post_processing': [{'operation': 'spc_xmr', 'options': options}],
+        }],
+        'result_format': 'json',
+        'result_type': 'full',
+    }
+    rows = client.request('POST', '/api/v1/chart/data', payload)['result'][0]['data']
+    assert rows and not any(row['spc_baseline'] for row in rows)
+    for row in rows:
+        assert (row['spc_x_cl'], row['spc_x_ucl'], row['spc_x_lcl']) == pytest.approx((2.5, 2.8, 2.2))
+    assert all(row['spc_known_center'] and row['spc_known_sigma'] for row in rows)
+
+
+def test_xbar_r_known_values_from_columns_as_subgroup_metrics(client):
+    metrics = [*RING_METRICS, {'expressionType': 'SQL', 'sqlExpression': 'MAX(74.0)', 'label': '__spc_known_center'}]
+    options = {'stats': XBAR_R_STATS, 'x': 'sample', 'center_column': '__spc_known_center'}
+    result = aggregated(client, 'pistonrings', 'sample', metrics, operation='spc_xbar_r', options=options)
+    _assert_frames_match(result, spc_xbar_r(_local_ring_stats('sample').assign(__spc_known_center=74.0), **options),
+                         'sample')
+    assert {row['spc_xbar_cl'] for row in result['data']} == {74.0}
+    with pytest.raises(SupersetError, match='not both'):
+        aggregated(client, 'pistonrings', 'sample', metrics, operation='spc_xbar_r', options={**options, 'center': 74})

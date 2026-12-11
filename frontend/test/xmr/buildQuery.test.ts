@@ -102,6 +102,38 @@ test('known values are sent only when they are numbers', () => {
   expect(options({ known_center: 'abc', known_sigma: '' })).not.toHaveProperty('sigma');
 });
 
+test('known values from columns: the columns are queried and named in the options', () => {
+  const extra: Partial<SpcXmrFormData> = {
+    known_mode: 'columns',
+    known_center_column: 'locked_center',
+    known_sigma_column: 'locked_sigma',
+  };
+  const [query] = buildQuery({ ...formData, ...extra }).queries;
+  expect(query.columns).toEqual(['batch', 'viscosity', 'locked_center', 'locked_sigma']);
+  expect(options(extra)).toMatchObject({ center_column: 'locked_center', sigma_column: 'locked_sigma' });
+  // one column is enough; the other value is estimated
+  expect(options({ known_mode: 'columns', known_sigma_column: 'locked_sigma' })).not.toHaveProperty('center_column');
+});
+
+test('only the chosen kind of known values is sent, so typed values and columns never conflict', () => {
+  const both: Partial<SpcXmrFormData> = {
+    known_center: '34',
+    known_sigma: '0.5',
+    known_center_column: 'locked_center',
+    known_sigma_column: 'locked_sigma',
+  };
+  const typed = options({ ...both, known_mode: 'typed' });
+  expect(typed).toMatchObject({ center: 34, sigma: 0.5 });
+  expect(typed).not.toHaveProperty('center_column');
+  expect(options(both)).toEqual(typed); // older charts have no known_mode: typed
+  const columns = options({ ...both, known_mode: 'columns' });
+  expect(columns).toMatchObject({ center_column: 'locked_center', sigma_column: 'locked_sigma' });
+  expect(columns).not.toHaveProperty('center');
+  expect(columns).not.toHaveProperty('sigma');
+  const [query] = buildQuery({ ...formData, ...both, known_mode: 'typed' }).queries;
+  expect(query.columns).toEqual(['batch', 'viscosity']);
+});
+
 test('flag columns used by the baseline or exclusion are queried too, once', () => {
   const [query] = buildQuery({
     ...formData,

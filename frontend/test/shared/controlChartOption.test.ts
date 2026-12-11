@@ -294,6 +294,19 @@ test('limits summary: center line and limits of each panel, sigma, and the point
   expect(summaryText(buildWith({}, { showSummary: false }))).toBeUndefined();
 });
 
+test('limits summary: known values from columns, as the result rows mark them', () => {
+  const withFlags = (flags: SpcRow) => rows.map(r => ({ ...r, ...flags }));
+  const summary = (flags: SpcRow, known = {}) =>
+    summaryText(
+      buildControlChartOption({ ...input({ showSummary: true }), rows: withFlags(flags), known }) as unknown as AxesOption,
+    );
+  expect(summary({ spc_known_center: true, spc_known_sigma: true })).toMatch(/limits from known values$/);
+  expect(summary({ spc_known_center: false, spc_known_sigma: true })).toMatch(/\(2 points\), known σ$/);
+  // a series whose column is empty computes its limits
+  expect(summary({ spc_known_center: false, spc_known_sigma: false })).toMatch(/\(2 points\)$/);
+  expect(summary({ spc_known_center: null }, { sigma: true })).toMatch(/\(2 points\), known σ$/);
+});
+
 test('limits summary of subgroups: sigma from the averages, and the limits of the most frequent size', () => {
   const sizedRows: SpcRow[] = [4, 5, 5, 3].map((n, index) => ({
     sample: index + 1, spc_n: n, spc_xbar: 74, spc_xbar_cl: 74, spc_xbar_ucl: 74 + 0.03 / Math.sqrt(n),

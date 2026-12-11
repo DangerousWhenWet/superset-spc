@@ -3,7 +3,8 @@ Plumbing shared by the post-processing operations: option validation, which rows
 output (passed-through query columns, then the chart's columns prefixed with `spc_`).
 '''
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable, List, NamedTuple, Optional, Sequence, Tuple
+from types import MappingProxyType
+from typing import Any, Callable, Iterable, List, Mapping, NamedTuple, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -42,6 +43,44 @@ def rules(operation: str, option: str, values: Iterable[int]) -> tuple:
 def numeric(column: pd.Series) -> pd.Series:
     '''A query column as floats, positionally indexed; anything that is not a number becomes missing.'''
     return pd.to_numeric(column, errors='coerce').reset_index(drop=True)
+
+
+def last_number(column: pd.Series) -> Optional[float]:
+    '''The last value of a column that is a number, or None.'''
+    values = numeric(column).dropna()
+    return float(values.iloc[-1]) if len(values) else None
+
+
+@dataclass(frozen=True)
+class Known:
+    '''
+    Known values ("standards given") of the XmR, X-bar/R and X-bar/S charts, used instead of estimates: typed numbers,
+    or columns with the value of each series (e.g. from a table of locked limits). At most one of each pair is set.
+    '''
+    center: Optional[float] = None
+    sigma: Optional[float] = None
+    center_column: Optional[str] = None
+    sigma_column: Optional[str] = None
+
+    @property
+    def columns(self) -> List[Tuple[str, str]]:
+        '''(name, column) of the known values that come from columns.'''
+        return [(name, column) for name, column in (('center', self.center_column), ('sigma', self.sigma_column))
+                if column is not None]
+
+
+def validate_known(operation: str, df: pd.DataFrame, *, center: Optional[float], sigma: Optional[float],
+                   center_column: Optional[str], sigma_column: Optional[str]) -> Known:
+    '''The known values; a typed value and a column for the same quantity are rejected, rather than one winning.'''
+    for name, typed, column in (('center', center, center_column), ('sigma', sigma, sigma_column)):
+        if typed is not None and column is not None:
+            fail(operation, f'give `{name}` or `{name}_column`, not both; got {name}={typed!r}, '
+                            f'{name}_column={column!r}')
+        if column is not None:
+            if not isinstance(column, str):
+                fail(operation, f'`{name}_column` must be a column name; got {column!r}')
+            require_columns(operation, df, f'{name}_column', [column])
+    return Known(center=center, sigma=sigma, center_column=center_column, sigma_column=sigma_column)
 
 
 @dataclass(frozen=True)
@@ -195,23 +234,67 @@ def _series_mask(part: pd.DataFrame, shared: Shared, excluded: np.ndarray) -> np
 
 
 class ChartRun(NamedTuple):
-    '''A chart of a series: `result` for all rows; `current`, the result of the rows (positions) of the last stage.'''
+    '''
+    A chart of a series: `result` for all rows; `current`, the result of the rows (positions) of the last stage; `known`,
+    for each known value from a column, whether each row's limits use a value of the column.
+    '''
     result: Any
     current: Any
     rows: slice
+    known: Mapping[str, np.ndarray] = MappingProxyType({})
+
+    def frame(self) -> pd.DataFrame:
+        '''spc_core's chart columns of the result, then known_center and known_sigma for the known columns.'''
+        frame = self.result.to_frame()
+        for name, flags in self.known.items():
+            frame[f'known_{name}'] = flags
+        return frame
+
+
+def _with_known(chart: Callable[..., Any], inputs: int, known: Known,
+                used: List[Tuple[int, set]]) -> Callable[..., Any]:
+    '''
+    `chart` called as `chart(*inputs, *known_columns, baseline, **options)`: a known value from a column is the last
+    number of the column among the rows given (a series, or one stage of it). A column without a number leaves that
+    value to be estimated. `by_stage` slices the known columns for each stage like the chart's own inputs. Each call
+    adds to `used` its number of rows and the names of the values it took from columns.
+    '''
+    def run(*args: Any, **options: Any) -> Any:
+        values, columns, baseline = args[:inputs], args[inputs:-1], args[-1]
+        given = {name: value for name, value in (('center', known.center), ('sigma', known.sigma))
+                 if value is not None}
+        for (name, column), column_values in zip(known.columns, columns):
+            value = last_number(column_values)
+            if value is None:
+                continue
+            if not np.isfinite(value) or (name == 'sigma' and value <= 0):
+                kind = 'finite positive' if name == 'sigma' else 'finite'
+                raise ValueError(f'the known {name} from column {column!r} must be a {kind} number; got {value!r}')
+            given[name] = value
+        used.append((len(baseline), {name for name, _ in known.columns if name in given}))
+        return chart(*values, baseline, **given, **options)
+    return run
 
 
 def run_chart(shared: Shared, part: pd.DataFrame, chart: Callable[..., Any], *inputs: pd.Series,
-              baseline: np.ndarray, **options: Any) -> ChartRun:
+              baseline: np.ndarray, known: Known = Known(), **options: Any) -> ChartRun:
     '''
-    `chart(*inputs, baseline, **options)` for a series; with stages, separately for each stage (spc_core `by_stage`):
-    each phase gets its own limits. Capability uses `current`, the last stage.
+    `chart(*inputs, baseline, center=..., sigma=..., **options)` for a series; with stages, separately for each stage
+    (spc_core `by_stage`): each phase gets its own limits. `known` gives the known values; from columns, those of the
+    series, or with stages those of each stage. Capability uses `current`, the last stage.
     '''
+    used: List[Tuple[int, set]] = []
+    run = _with_known(chart, len(inputs), known, used)
+    columns = [numeric(part[column]) for _, column in known.columns]
     if not _stages(part, shared):
-        result = chart(*inputs, baseline, **options)
-        return ChartRun(result, result, slice(0, len(part)))
-    staged = by_stage(chart, part[shared.phase].tolist(), *inputs, baseline=baseline, **options)
-    return ChartRun(staged.result, staged.last, staged.stages[-1].positions)
+        result = current = run(*inputs, *columns, baseline, **options)
+        rows = slice(0, len(part))
+    else:
+        staged = by_stage(run, part[shared.phase].tolist(), *inputs, *columns, baseline=baseline, **options)
+        result, current, rows = staged.result, staged.last, staged.stages[-1].positions
+    flags = {name: np.concatenate([np.full(count, name in names) for count, names in used])
+             for name, _ in known.columns}
+    return ChartRun(result, current, rows, flags)
 
 
 Compute = Callable[[pd.DataFrame, np.ndarray], pd.DataFrame]

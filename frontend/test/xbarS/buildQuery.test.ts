@@ -45,6 +45,14 @@ test('sends the spc_xbar_s operation with the stats labels, sigma method and rul
   expect(operation({ sigma_method: 'bogus' as never }).options.sigma_method).toBe('mvlue');
 });
 
+test('known values from columns', () => {
+  const formData: Partial<SpcXbarSFormData> = { known_mode: 'columns', known_center_column: 'locked_center' };
+  expect(query(formData).metrics?.slice(-1)).toEqual([
+    { expressionType: 'SIMPLE', column: { column_name: 'locked_center' }, aggregate: 'MAX', label: '__spc_known_center' },
+  ]);
+  expect(operation(formData).options).toMatchObject({ center_column: '__spc_known_center' });
+});
+
 test('sends no operation and no metrics until subgroup and value are chosen', () => {
   expect(query({ value_column: undefined })).toMatchObject({ metrics: [], post_processing: [] });
   expect(query({ x_axis: undefined })).toMatchObject({ columns: [], post_processing: [] });

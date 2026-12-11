@@ -125,12 +125,27 @@ The limits summary now says "limits from known values". New data does not change
 
 On the p chart, type the center line into "Known proportion" as a proportion: for 23.1%, type 0.231.
 
-On the SPC Overview chart, the known values come from columns: "Known center column" and "Known sigma column". Keep
-the locked limits in a table with one row for each measurement, and join it into a virtual dataset (refer to the next
-section for an example of a join).
-
 Calculate the limits again only after a known change of the process, for example new tooling. Do not calculate them
 again because of a signal: the signal is the information that the chart gives.
+
+### Known values from columns
+
+Keep the locked limits in a table with one row for each measurement, and join it into a virtual dataset (refer to
+[A table with one row for each measured value](#a-table-with-one-row-for-each-measured-value)). Then each row has the
+locked center line and sigma of its measurement, for example in the columns `locked_center` and `locked_sigma`.
+
+On the XmR, X̄-R and X̄-S charts, set "Known values" to "From columns". Then set "Known center column" to
+`locked_center` and "Known sigma column" to `locked_sigma`. The SPC Overview chart has only the two column controls.
+
+- The chart uses the latest value of each column. With "Calculate limits for each phase", it uses the latest value of
+  each phase. Thus you can lock new limits for a new phase.
+- Where a column is empty, the chart calculates that value from its points. The limits summary says "limits from
+  known values" only when both values come from the columns.
+- A chart whose measurement a dashboard filter selects gets the limits of that measurement. This is also true when the
+  filter removes the points of the baseline, for example when it shows only new units.
+- On the X̄-R and X̄-S charts, a subgroup gets the largest value of its rows.
+- You cannot use a typed value and a column for the same value. The chart uses only the controls of the "Known values"
+  choice.
 
 ## Record special causes
 

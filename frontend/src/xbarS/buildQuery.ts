@@ -2,12 +2,19 @@ import { AdhocMetric, buildQueryContext, QueryFormColumn } from '@superset-ui/co
 import {
   checkedRules,
   flagColumns,
-  parseNumber,
+  knownOptions,
   sharedOperationOptions,
   uniqueColumns,
   uniqueMetrics,
 } from '../shared/options';
-import { aggregateMetrics, phaseMetrics, specMetrics, subgroupColumn, subgroupTooltipFields } from '../shared/subgroup';
+import {
+  aggregateMetrics,
+  knownMetrics,
+  phaseMetrics,
+  specMetrics,
+  subgroupColumn,
+  subgroupTooltipFields,
+} from '../shared/subgroup';
 import { tooltipMetrics } from '../shared/tooltip';
 import { titleMetrics } from '../shared/axisTitle';
 import {
@@ -33,8 +40,6 @@ export function statsMetrics(valueColumn: QueryFormColumn): AdhocMetric[] {
 }
 
 export function operationOptions(formData: SpcXbarSFormData, subgroup: QueryFormColumn): SpcXbarSOperationOptions {
-  const center = parseNumber(formData.known_center);
-  const sigma = parseNumber(formData.known_sigma);
   const sigmaMethod = SIGMA_METHODS.find(method => method === formData.sigma_method) ?? 'mvlue';
   return {
     stats: STATS,
@@ -42,8 +47,7 @@ export function operationOptions(formData: SpcXbarSFormData, subgroup: QueryForm
     sigma_method: sigmaMethod,
     xbar_rules: checkedRules(formData, 'xbar'),
     s_rules: checkedRules(formData, 's', [1]),
-    ...(center !== undefined && { center }),
-    ...(sigma !== undefined && { sigma }),
+    ...knownOptions(formData, true),
   };
 }
 
@@ -64,6 +68,7 @@ export default function buildQuery(formData: SpcXbarSFormData) {
             ...statsMetrics(valueColumn),
             ...specMetrics(formData),
             ...phaseMetrics(formData),
+            ...knownMetrics(formData),
             ...(subgroup ? [...tooltipMetrics(subgroupTooltipFields(formData, subgroup)), ...titleMetrics(formData)] : []),
           ])
         : [],

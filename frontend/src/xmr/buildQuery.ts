@@ -2,7 +2,8 @@ import { buildQueryContext, getColumnLabel, QueryFormColumn } from '@superset-ui
 import {
   checkedRules,
   flagColumns,
-  parseNumber,
+  knownColumns,
+  knownOptions,
   sharedOperationOptions,
   specColumns,
   uniqueColumns,
@@ -17,21 +18,19 @@ export function operationOptions(
   xColumn: QueryFormColumn,
   valueColumn: QueryFormColumn,
 ): SpcXmrOperationOptions {
-  const center = parseNumber(formData.known_center);
-  const sigma = parseNumber(formData.known_sigma);
   return {
     value: getColumnLabel(valueColumn),
     ...sharedOperationOptions(formData, xColumn),
     x_rules: checkedRules(formData, 'x'),
     mr_rules: checkedRules(formData, 'mr', [1]),
-    ...(center !== undefined && { center }),
-    ...(sigma !== undefined && { sigma }),
+    ...knownOptions(formData, false),
   };
 }
 
 /**
  * Raw-records query, newest first, limited to the latest `row_limit` points; the backend `spc_xmr` operation re-sorts
- * them by x and computes limits and signals. The spec and tooltip columns are selected too, and copied to the result.
+ * them by x and computes limits and signals. The spec and tooltip columns are selected too, and copied to the result;
+ * so are the known-value columns, which the operation reads.
  *
  * `metrics` is left undefined on purpose: an empty metrics list makes Superset GROUP BY every selected column, which
  * would silently merge identical readings.
@@ -48,6 +47,7 @@ export default function buildQuery(formData: SpcXmrFormData) {
         ...flagColumns(formData),
         formData.phase_column,
         ...Object.values(specColumns(formData)),
+        ...Object.values(knownColumns(formData)),
         ...tooltip,
         ...titleColumns(formData),
       ]),
