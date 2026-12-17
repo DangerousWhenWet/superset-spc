@@ -4,7 +4,7 @@ All notable changes to superset-spc: the `superset-spc` Python package on PyPI (
 (frontend/), which are versioned together. While the version is 0.x, a minor release (0.2, 0.3, ...) may change
 options or chart settings.
 
-## Unreleased
+## 0.5.0 (2026-12-17)
 
 - MCP tools (#50): `create_spc_chart`, `update_spc_chart` and `get_spc_chart_schema` for Superset's MCP service,
   as a Superset extension in the package (`superset_spc.mcp.EXTENSION_DIR` in `LOCAL_EXTENSIONS`). The tools check the
